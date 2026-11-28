@@ -1612,6 +1612,7 @@ dependencies = [
  "dioxus",
  "facet",
  "formoxus",
+ "tokio",
 ]
 
 [[package]]

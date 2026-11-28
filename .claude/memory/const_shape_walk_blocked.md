@@ -110,3 +110,12 @@ the blockage does not apply.
 evaluation, so `regress::Regex::new` cannot be a const fn and no const regex
 parser exists. The macro must see a `LitStr` and validate it with the same engine
 that will run it.
+
+## When a type error comes first, a `const _` never speaks (2026-11-28)
+
+rustc stops at a trait-bound error before it evaluates any free `const _`, so
+a const assert cannot replace a bad E0277 that fires on the same input. Put
+the message on the TRAIT instead: `#[diagnostic::on_unimplemented(message,
+label, note)]`. Done for `choices:` on a type that is not built in: the bound
+that fails is `ChoiceValue<T>` for `&str`, so its `on_unimplemented` names
+`field:` and `ChoiceField` (golden `form_choices_on_a_listed_type`).

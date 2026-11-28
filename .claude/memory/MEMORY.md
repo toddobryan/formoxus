@@ -3,7 +3,7 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here** — this file is truncated past ~24KB.
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — **2026-11-27**: box 5 nearly done; AN-AR decided (sets, tuples); 5.7.5 done (form! reads HAS_CHOICES); next Claude 5.7.6 (examples + e2e)
+- [**START HERE: next session**](next_session.md) — **2026-11-27**: box 5 nearly done; AN-AR decided (sets, tuples); 5.7 DONE (runtime choices, e2e both hooks); next box 6 (Todd)
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
 - [Straight double quotes](feedback_straight_quotes.md) — emitted text quotes values as `Remove "x"`, never curly or single; HTML tests see `&#34;`
@@ -51,7 +51,7 @@
 - [Config cascade](config_cascade.md) — app → form → field via Dioxus context; RULE: resolve at the `Form` boundary, never call `defaults()` while rendering
 - [File table: Signal, not Store](files_table_signal_not_store.md) — DECIDED 2026-11-16: store `remove`/`clear` don't wake a key's readers, so per-widget isolation needs `Option` + `None`
 - [IndexMap store: not worth it](indexmap_store_not_worth_it.md) — ASKED TWICE: feasible (~150 lines, extension trait) but `ordered_values` stays; upstream PR if ever
-- [Const shape walk blocked](const_shape_walk_blocked.md) — compile-time checks are FREE `const _` items with `shape_of`, not `const {}` in a generic fn
+- [Const shape walk blocked](const_shape_walk_blocked.md) — compile-time checks are FREE `const _` items with `shape_of`, not `const {}` in a generic fn; a type error stops them, so use `on_unimplemented`
 - [Facet newtypes & custom widgets](facet_newtypes_and_custom_widgets.md) — newtypes are leaves; `WidgetType::Custom` is a fn pointer; `wrapper` side-channel
 - [facet re-export needs a direct dep](facet_reexport_needs_direct_dep.md) — users still need `facet` directly; the derive hard-codes `::facet` (facet#2662)
 - [Storage separate from models](storage_separate_from_models.md) — 2026-11-23: own repo `ithell`, split out after custom fields; models derive only Facet, `table!` does SurrealDB; orphan rule forces a facet walk
@@ -86,7 +86,7 @@
 - [Formoxus/darling gotchas](formoxus_darling_gotchas.md) — darling field defaults, `SpannedValue`, quote!/rsx! nesting traps
 - [facet: Option is an enum](facet_option_is_an_enum.md) — `Option<T>`'s `shape.ty` is `UserType::Enum`; classify via `field_kind::kind`, which peels it
 - [Dioxus Signal is not Sync](dioxus_signal_not_sync.md) — a spec-held hook is `Send + Sync`: capture `use_signal_sync`, not `use_signal`; `let _ = s;` captures nothing
-- [E2E harness](e2e_harness.md) — `just e2e`; `get_by_role` with a name, not exact `get_by_label`; one file is `-E "'binary(x)'"`; upload pages + server fns
+- [E2E harness](e2e_harness.md) — `just e2e`; `get_by_role` with a name, not exact `get_by_label`; one file is `-E "'binary(x)'"`; upload pages + server fns; per-load server state; SSR HTML via goto's response
 - [Scratch copies need their own target](scratch_copies_need_their_own_target.md) — a `git archive` copy on the repo's `target` reads stale builds as fresh, both ways
 - [Plans spell out the why](feedback_plans_spell_out_the_why.md) — steps Todd implements get full plain sentences, not telegraphic shorthand
 - [Widget trait family](widget_trait_family.md) — DECIDED 2026-11-11: `Widget` = NAME/PARTS/EXTENDS only; `LeafWidget: Widget` renders one value; `SetWidget: Widget` next; why not one trait

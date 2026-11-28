@@ -205,3 +205,24 @@ back from the temporary file, in `#report`. A file is set with
 `accept` (as "All files" in a picker does). **`just e2e <filter>` matches TEST
 names, not files:** for one file write `just e2e -E "'binary(upload)'"`. Draining
 needs a 20 MB file to be observable; see [[multipart-upload-behaviour]].
+
+## 2026-11-28: `runtime_choices` (4), for CUSTOM_FIELDS_PLAN 5.7.6
+On `/t/choices-resource` and `/t/choices-server-future`: a list from a server
+function that sleeps 500 ms (`tokio` is an optional examples dep, behind
+`server`). Each test loops over both pages. Things learned:
+1. **Server state the tests change must be per page load**, never global: e2e
+   runs 8 tests at once against ONE server. The list's load hands out a token
+   (`AtomicU64`); "delete Two" marks that token only; submit builds the list for
+   its token. A global flag made by one test would flip another's result.
+2. **To see what SSR sent, read the navigation's response:**
+   `page.goto(url, None).await?` returns `Option<Response>`, and
+   `response.body()` is the HTML before any script ran. That is how the test
+   tells the hooks apart: `use_server_future` waits and draws the options,
+   `use_resource` sends its loading line (SSR does not wait for it).
+3. **A forged key can be put in the page** with
+   `locator.evaluate::<(), ()>("el => el.add(new Option('x', 'q99'))", None)`
+   then `select_option("q99")`; the page's own copy of the list refuses it
+   before anything is sent, so the server's refusal is tested by a key the
+   SERVER deleted after the page loaded.
+Mutation-checked: with the server-side deletion disabled, the deletion test
+fails ("had 'accepted q2'"). 89 tests.

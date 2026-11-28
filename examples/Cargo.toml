@@ -18,13 +18,16 @@ workspace = true
 formoxus = { path = "../formoxus" }
 dioxus = { workspace = true, features = ["fullstack", "router"] }
 facet = { workspace = true }
+# Server only: the delay in `/t/choices-*`'s list, which a page that rendered
+# before the list arrived would trip over. Already in the lock through dioxus.
+tokio = { version = "1", features = ["time"], optional = true }
 
 [features]
 # Empty by default, so a plain `cargo check` builds neither renderer. `dx serve`
 # selects `web` for the client build and `server` for the host one.
 default = []
 web = ["dioxus/web"]
-server = ["dioxus/server"]
+server = ["dioxus/server", "dep:tokio"]
 # The hidden `#app-ready` marker the e2e tests wait on. Off by default so it
 # never reaches a real build; `just e2e` turns it on.
 e2e-testing = []

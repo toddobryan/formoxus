@@ -17,6 +17,7 @@
 
 use dioxus::prelude::*;
 use facet::Facet;
+use formoxus::fields::{Choice, ChoiceField, Choices};
 #[cfg(feature = "server")]
 use formoxus::file::TemporaryFileUploadHandler;
 use formoxus::file::{FileUpload, Multipart};
@@ -65,6 +66,8 @@ pub fn TestForm(slug: String) -> Element {
         "upload-unlimited" => rsx! { UploadUnlimited {} },
         "upload-big" => rsx! { UploadBig {} },
         "upload-server-limit" => rsx! { UploadServerLimit {} },
+        "choices-resource" => rsx! { ChoicesResource {} },
+        "choices-server-future" => rsx! { ChoicesServerFuture {} },
         other => rsx! {
             main { class: "container",
                 h1 { "No such test form" }
@@ -1266,4 +1269,210 @@ fn UploadBig() -> Element {
         unlimited_spec,
         |form| Box::pin(send_big(form)),
     )
+}
+
+// ── choices-resource, choices-server-future ──────────────────────────────
+
+/// One question, chosen from a list the server loads at run time
+/// (`CUSTOM_FIELDS_PLAN.md` decisions AS to AW): the form is a function of
+/// the list, built by the page once the list arrives and by the submit server
+/// function from its own copy. The pages differ only in the hook that loads
+/// it, which is what the tests are about.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Quiz {
+    question: String,
+}
+
+/// A dev's choice field over the loaded list. The value is the key itself,
+/// so `coerce` and `key` are the identity both ways, and pure, as they must
+/// be: they run in the browser too.
+#[derive(Clone, Debug, PartialEq)]
+struct QuestionChoice {
+    choices: Choices,
+}
+
+impl ChoiceField for QuestionChoice {
+    type Value = String;
+
+    fn choices(&self) -> &Choices {
+        &self.choices
+    }
+
+    fn coerce(&self, key: &str) -> Result<String, ValidationMessage> {
+        Ok(key.to_string())
+    }
+
+    fn key(&self, value: &String) -> String {
+        value.clone()
+    }
+}
+
+/// `(id, text)`, as a server would load them.
+type QuestionList = Vec<(String, String)>;
+
+/// The form, given the list: called on both sides, the same way.
+fn quiz_form(questions: &[(String, String)]) -> FormSpec<Quiz> {
+    let choices = Choices::new(questions.iter().map(|(id, text)| Choice::new(id, text)));
+    form! {
+        Quiz {
+            browser_validation: off,
+            question => { field: QuestionChoice { choices } },
+            buttons: { send: { type: submit } }
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+fn all_questions() -> QuestionList {
+    [("q1", "One"), ("q2", "Two"), ("q3", "Three")]
+        .map(|(id, text)| (id.to_string(), text.to_string()))
+        .into()
+}
+
+/// Which page loads have had "Two" deleted on the server, by the token each
+/// load is given. Per load, not global, because e2e tests run in parallel
+/// against one server: a deletion is seen only by the page that asked for it.
+#[cfg(feature = "server")]
+static DELETED: std::sync::Mutex<BTreeSet<u64>> = std::sync::Mutex::new(BTreeSet::new());
+
+/// The list as the server has it now, for the page load `token`.
+#[cfg(feature = "server")]
+fn server_list(token: u64) -> QuestionList {
+    let deleted = DELETED.lock().is_ok_and(|d| d.contains(&token));
+    all_questions()
+        .into_iter()
+        .filter(|(id, _)| !(deleted && id == "q2"))
+        .collect()
+}
+
+/// The list, after a delay, so a page that renders before it arrives would be
+/// caught: a token for this load, and the questions.
+#[get("/api/t/questions")]
+async fn load_questions() -> Result<(u64, QuestionList), ServerFnError> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let token = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok((token, all_questions()))
+}
+
+/// What the test does between loading and submitting: someone deletes
+/// "Two" on the server, after the page has shown it.
+#[post("/api/t/questions/delete")]
+#[allow(
+    clippy::unused_async,
+    reason = "a server function is async, whatever its body"
+)]
+async fn delete_two(token: u64) -> Result<(), ServerFnError> {
+    DELETED
+        .lock()
+        .map_err(|_| ServerFnError::new("the deleted set is poisoned"))?
+        .insert(token);
+    Ok(())
+}
+
+/// The submit: the server builds the form from ITS list, never trusting the
+/// page's, and accepts or refuses what was sent.
+#[post("/api/t/questions/submit")]
+#[allow(
+    clippy::unused_async,
+    reason = "a server function is async, whatever its body"
+)]
+async fn submit_quiz(
+    token: u64,
+    wire: WireForm<Quiz>,
+) -> Result<(WireForm<Quiz>, String), ServerFnError> {
+    Ok(
+        match Submission::accept(quiz_form(&server_list(token)), wire.values()) {
+            Ok(sub) => {
+                let line = format!("accepted {}", sub.model().question);
+                (sub.into_wire(), line)
+            }
+            Err(errors) => (WireForm::from_errors(errors), "rejected".to_string()),
+        },
+    )
+}
+
+/// The page around the form, once the list has arrived: the form, a button
+/// that deletes "Two" on the server, `#deleted` once it has, and `#report`,
+/// the server's line, present and empty until a reply.
+#[component]
+fn QuizPage(title: String, note: String, token: u64, questions: QuestionList) -> Element {
+    let mut report = use_signal(String::new);
+    let mut deleted = use_signal(|| false);
+    let form = use_form(move || empty_form(quiz_form(&questions)));
+    rsx! {
+        main { class: "container",
+            h1 { "{title}" }
+            p { class: "note", "{note}" }
+            {
+                form.render(using_fns! {
+                    send: move |_model: Quiz| async move {
+                        match submit_quiz(token, form.to_wire()).await {
+                            Ok((wire, line)) => {
+                                let _ = form.absorb(wire);
+                                report.set(line);
+                            }
+                            Err(e) => report.set(format!("SERVER_ERROR {e}")),
+                        }
+                    },
+                })
+            }
+            button {
+                id: "delete-two",
+                r#type: "button",
+                onclick: move |_| async move {
+                    if delete_two(token).await.is_ok() {
+                        deleted.set(true);
+                    }
+                },
+                "Delete Two on the server"
+            }
+            p { id: "deleted", if deleted() { "deleted" } }
+            pre { id: "report", "{report}" }
+        }
+    }
+}
+
+/// The browser loads the list with `use_resource`, and renders the form only
+/// once it has it: `use_form`'s initializer runs once, so a form built before
+/// the list arrived would keep an empty list. `key:` rebuilds it for a
+/// different load.
+#[component]
+fn ChoicesResource() -> Element {
+    let list = use_resource(load_questions);
+    let loaded = list.read().clone();
+    match loaded {
+        None => rsx! { p { id: "loading", "Loading the questions..." } },
+        Some(Ok((token, questions))) => rsx! {
+            QuizPage {
+                key: "{token}",
+                title: "choices-resource",
+                note: "The questions come from a server function that takes half a second, through use_resource; the form appears once they have arrived.",
+                token,
+                questions,
+            }
+        },
+        Some(Err(e)) => rsx! { pre { id: "report", "LOAD_ERROR {e}" } },
+    }
+}
+
+/// The server loads the list with `use_server_future`, renders the options
+/// into the page, and the browser hydrates them: no loading state.
+#[component]
+fn ChoicesServerFuture() -> Element {
+    let list = use_server_future(load_questions)?;
+    let loaded = list.read().clone();
+    match loaded {
+        Some(Ok((token, questions))) => rsx! {
+            QuizPage {
+                key: "{token}",
+                title: "choices-server-future",
+                note: "The questions come from a server function that takes half a second, through use_server_future; the server renders them into the page.",
+                token,
+                questions,
+            }
+        },
+        Some(Err(e)) => rsx! { pre { id: "report", "LOAD_ERROR {e}" } },
+        None => rsx! { p { id: "loading", "Loading the questions..." } },
+    }
 }

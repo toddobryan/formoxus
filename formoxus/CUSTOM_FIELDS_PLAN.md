@@ -1227,7 +1227,7 @@ AW. **DECIDED 2026-11-27 (Todd): a saved value the list no longer offers
     fires, since the compiler already judged the same list; built-in leaves
     in a hand-built spec stay unchecked on purpose (V).
 
-  - [ ] **5.7** (Todd, then Claude) **Choices that own their text (AS, AT),
+  - [x] **5.7** (Todd, then Claude) **Choices that own their text (AS, AT),
     run-time ones included.** Rewritten 2026-11-27 for AT. After 5.6.3.3,
     before box 6. The motivating case: `questions: Vec<Ref<Question>>` with
     `questions[] => { field: QuestionChoice { choices: questions.clone() } }`,
@@ -1461,7 +1461,17 @@ AW. **DECIDED 2026-11-27 (Todd): a saved value the list no longer offers
        `field:` checks. Then the `choices:` and `field:` docs: AS's rules, a
        two-sided example, AS.5's two traps.
 
-    6. **(Claude) Examples and their e2e tests, in pairs.** Two test forms
+    6. **(Claude) Examples and their e2e tests, in pairs.** **DONE
+       2026-11-28; `just e2e` 89 green, `just ci` green.** `/t/choices-resource`
+       and `/t/choices-server-future` in `examples/src/test_forms.rs`, a
+       `QuestionChoice` over `String` (the type is not what these test);
+       `e2e/tests/runtime_choices.rs`, each test run against both pages.
+       The server's list state is per page load (a token), since e2e runs
+       tests in parallel against one server. The forged key is refused by
+       the page's own copy of the list before sending; the server's
+       refusal is the deletion test, mutation-checked. The hooks are told
+       apart by the HTML the server sends (`goto`'s response body).
+       Two test forms
        at `/t/<slug>` whose choices come from a server function that sleeps
        before answering (Todd, 2026-11-27: both hooks):
        1. **Through `use_resource`:** the browser loads the list, and the
