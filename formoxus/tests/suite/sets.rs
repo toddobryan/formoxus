@@ -2894,12 +2894,21 @@ fn an_item_over_choices_shows_its_label() {
     );
 }
 
-/// A value that is no longer a choice has no label, so the user sees the
-/// value, beside the field's error once validated.
+/// A saved value that is no longer a choice is not drawn at all (decision
+/// AW.1): its label went with the list, and its key is nothing the user ever
+/// saw. The set says why, on the first render, with nothing checked yet.
 #[gtest]
-fn an_item_that_is_no_longer_a_choice_shows_its_value() {
+fn a_saved_item_that_is_no_longer_a_choice_is_not_drawn_and_the_set_says_why() {
     let html = super::render_to_html(ChosenCities);
-    expect_that!(html, contains_substring(r#"<li class="fx-set-item">XXX<"#));
+    expect_that!(
+        html,
+        all![
+            not(contains_substring("XXX")),
+            contains_substring(super::ONE_SAVED_CHOICE_GONE),
+            contains_substring(r#"<li class="fx-set-item">Boston<"#),
+            contains_substring(r#"<li class="fx-set-item">Chicago<"#),
+        ]
+    );
 }
 
 #[component]

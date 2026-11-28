@@ -18,6 +18,9 @@
 //!    so its tests are ignored until then (decision AH), with their bodies
 //!    as box 5.2 wrote them.
 //!
+//! Section 5 is a value chosen from a list known only at run time: a
+//! `ChoiceField` of the dev's own, over `Ref<Question>` (decisions AS to AW).
+//!
 //! A newtype is no exception (decision W): formoxus ignores
 //! `#[facet(transparent)]`, so section 3's `Note` and `Secret` are plain
 //! newtypes, listed as `Note => newtype String`.
@@ -25,12 +28,15 @@
 //! Nothing here is installed. A test that needs a type the list does NOT know
 //! uses a type of its own, never one listed there.
 
-use super::{FORM_ID, across_the_wire_with, panic_message, render_to_html};
+use super::{
+    FORM_ID, NOT_A_CHOICE, SAVED_CHOICE_GONE, across_the_wire_with, panic_message, render_to_html,
+};
 use dioxus::prelude::*;
 use facet::Facet;
 use formoxus::attrs::{AttrSet, FieldType, FieldTypeSet, Tag};
 use formoxus::error::ValidationMessage;
 use formoxus::field::Field;
+use formoxus::fields::{Choice, ChoiceField, Choices};
 use formoxus::path::NodePath;
 use formoxus::prelude::*;
 use formoxus::stores::ValuesByPath;
@@ -40,6 +46,7 @@ use formoxus::widgets::{
 };
 use googletest::prelude::*;
 use std::marker::PhantomData;
+use std::sync::{Arc, Mutex};
 
 // This module's types (`CUSTOM_FIELDS_PLAN.md` decision AB): its forms
 // read them through `FormoxusTypes`, and a spec built by hand takes them
@@ -1307,8 +1314,9 @@ fn the_registered_widget_for_a_type_beats_a_named_fields_default_widget() {
 
 /// The storage-agnostic `Ref<T>` decision I assumes, standing in until the
 /// storage repo's core crate exists: a typed key that names no database and
-/// carries nothing for formoxus. It has no `DefaultField`, which is what
-/// today's `choice_field_for` needs, so `choices:` on it waits for Q.
+/// carries nothing for formoxus. Chosen from a list, it takes a
+/// `ChoiceField` of the dev's own through `field:` (section 5), never
+/// `choices:`, which is for built-in types (decision AT).
 #[derive(Facet, Debug)]
 struct Ref<T: 'static> {
     key: String,
@@ -1430,59 +1438,250 @@ fn a_path_into_a_registered_types_fields_is_refused() {
     );
 }
 
-/// `choices:` on a registered type, DEFERRED with decision Q (2026-11-25).
-/// Kept compiled out rather than deleted: these are the tests Q's box starts
-/// from. `form!` cannot build `choices:` over a type with no `DefaultField`
-/// until Q's fallback exists.
-#[cfg(any())]
-mod deferred_q {
-    use super::*;
+// ═════════════════════════════════════════════════════════════════════════
+// 5. A choice field of the dev's own: `Ref<Question>` from a course's list
+// ═════════════════════════════════════════════════════════════════════════
 
-    /// The course's questions as apcsp would pass them: the key's text, then
-    /// the question's name.
-    const COURSE_QUESTIONS: &[(&str, &str)] = &[
-        ("question:q1", "One"),
-        ("question:q2", "Two"),
-        ("question:q3", "Three"),
-    ];
+/// The motivating case (decisions AS, AT, AV): an assignment's questions,
+/// chosen from the course's, a list known only at run time. The dev
+/// implements `ChoiceField` on a small type holding the list, and the blanket
+/// impl makes it a `Field`. Its value is the `Ref` itself, so `coerce` and
+/// `key` are the `Ref`'s key both ways: no database, on either side.
+#[derive(Clone, Debug, PartialEq)]
+struct QuestionChoice {
+    choices: Choices,
+}
 
-    fn assignment_spec() -> FormSpec<Assignment> {
-        form! { Assignment { questions[] => { choices: COURSE_QUESTIONS } } }
+impl ChoiceField for QuestionChoice {
+    type Value = Ref<Question>;
+
+    fn choices(&self) -> &Choices {
+        &self.choices
     }
 
-    #[gtest]
-    fn registered_items_among_the_choices_pass() {
-        let model = assignment(&["question:q1", "question:q3"]);
-        let mut form = form_for(&model, assignment_spec());
-        expect_that!(form.validate(), some(eq(&model)));
+    fn coerce(&self, key: &str) -> std::result::Result<Ref<Question>, ValidationMessage> {
+        Ok(Ref::new(key))
     }
 
-    #[gtest]
-    fn a_registered_item_outside_the_choices_is_refused_on_its_item() {
-        let mut form = form_for(
-            &assignment(&["question:q1", "question:q99"]),
-            assignment_spec(),
-        );
-        expect_that!(form.validate(), none());
-        expect_that!(errors_at(&form, "questions.#0"), is_empty());
-        expect_that!(
-            errors_at(&form, "questions.#1"),
-            elements_are![eq("not one of the available choices")]
-        );
+    fn key(&self, value: &Ref<Question>) -> String {
+        value.key.clone()
+    }
+}
+
+/// A course's questions as a server would load them.
+struct CourseQuestion {
+    id: &'static str,
+    text: &'static str,
+}
+
+const COURSE: &[CourseQuestion] = &[
+    CourseQuestion {
+        id: "question:q1",
+        text: "One",
+    },
+    CourseQuestion {
+        id: "question:q2",
+        text: "Two",
+    },
+    CourseQuestion {
+        id: "question:q3",
+        text: "Three",
+    },
+];
+
+/// The form as a function of the loaded list, called by the page after it
+/// loads the list and by the submit server function after loading its own
+/// copy (AS.5). Nothing but values crosses the wire.
+fn assignment_form(questions: &[CourseQuestion]) -> FormSpec<Assignment> {
+    let choices = Choices::new(questions.iter().map(|q| Choice::new(q.id, q.text)));
+    form! { Assignment { questions[] => { field: QuestionChoice { choices } } } }
+}
+
+/// The values a page would send for `keys`, written through the list's plain
+/// field rather than the choice field, so a key outside the course can be
+/// sent at all: what a forged request does.
+fn sent(keys: &[&str]) -> ValuesByPath {
+    WireForm::from_model(
+        &assignment(keys),
+        FormSpec::default().with_types(CustomTypes::registry()),
+    )
+    .values()
+    .clone()
+}
+
+#[gtest]
+fn the_courses_own_questions_pass() {
+    let model = assignment(&["question:q1", "question:q3"]);
+    let mut form = form_for(&model, assignment_form(COURSE));
+    expect_that!(form.validate(), some(eq(&model)));
+}
+
+/// The list's own key direction: a form filled from a model shows each
+/// saved question as its chosen option, by its text.
+#[gtest]
+fn a_saved_question_is_its_chosen_option() {
+    #[component]
+    fn App() -> Element {
+        let form = use_form(|| form_for(&assignment(&["question:q3"]), assignment_form(COURSE)));
+        form.render(using_fns! {})
+    }
+    let html = render_to_html(App);
+    expect_that!(
+        html,
+        contains_substring(r#"<option value="question:q3" selected=true>Three</option>"#)
+    );
+    expect_that!(html.matches("selected=true").count(), eq(1));
+}
+
+/// A dev's choice field renders as a `select` with no `widget:` of its own:
+/// the blanket impl's default, whatever the field's `KIND`.
+#[gtest]
+fn a_choice_field_of_the_devs_own_is_a_select() {
+    #[component]
+    fn App() -> Element {
+        let form = use_form(|| form_for(&assignment(&["question:q1"]), assignment_form(COURSE)));
+        form.render(using_fns! {})
+    }
+    let html = render_to_html(App);
+    let select = html
+        .split_inclusive('>')
+        .find(|tag| tag.starts_with("<select"))
+        .expect("the question renders a <select>");
+    expect_that!(select, contains_substring(r#"name="questions.#0""#));
+    expect_that!(
+        html,
+        not(contains_substring(r#"type="text" name="questions.#0""#))
+    );
+}
+
+/// On the server, from values that never went through the page: a question
+/// from another course is refused on its own item, and only there.
+#[gtest]
+fn a_forged_question_is_refused_by_submission_accept() {
+    let refused = Submission::accept(
+        assignment_form(COURSE),
+        &sent(&["question:q1", "question:q99"]),
+    )
+    .expect_err("q99 is not one of the course's questions");
+    expect_that!(
+        refused_at(&refused, "questions.#1"),
+        elements_are![eq(NOT_A_CHOICE)]
+    );
+    expect_that!(refused.fields.len(), eq(1));
+    expect_that!(refused.form, is_empty());
+}
+
+/// The same function of the same list, called on each side, gives the same
+/// model: the page's `form_for` and the server's `accept` agree.
+#[gtest]
+fn a_list_built_at_run_time_gives_the_same_model_on_both_sides() {
+    let loaded: Vec<CourseQuestion> = COURSE
+        .iter()
+        .map(|q| CourseQuestion {
+            id: q.id,
+            text: q.text,
+        })
+        .collect();
+    let model = assignment(&["question:q2", "question:q1"]);
+    let mut page = form_for(&model, assignment_form(&loaded));
+    expect_that!(page.validate(), some(eq(&model)));
+    let accepted = Submission::accept(assignment_form(&loaded), &page.collect_values())
+        .expect("the page's own values pass the server's same list");
+    expect_that!(accepted.model(), eq(&model));
+}
+
+/// Deleted between the page loading the list and the user submitting
+/// (decision AW.2): the page offered `q2`, the server's list no longer has
+/// it, so the server refuses it on its item, with the message that says
+/// what probably happened.
+#[gtest]
+fn a_question_deleted_after_the_page_offered_it_is_refused_on_submit() {
+    let model = assignment(&["question:q1", "question:q2"]);
+    let page = form_for(&model, assignment_form(COURSE));
+    expect_that!(
+        page.collect_errors().fields,
+        is_empty(),
+        "the page's list still has q2"
+    );
+    let without_q2: Vec<CourseQuestion> = COURSE
+        .iter()
+        .filter(|q| q.id != "question:q2")
+        .map(|q| CourseQuestion {
+            id: q.id,
+            text: q.text,
+        })
+        .collect();
+    let refused = Submission::accept(assignment_form(&without_q2), &page.collect_values())
+        .expect_err("the server's list lost q2");
+    expect_that!(
+        refused_at(&refused, "questions.#1"),
+        elements_are![eq(NOT_A_CHOICE)]
+    );
+    expect_that!(refused.fields.len(), eq(1));
+}
+
+/// Saved before it was deleted (decision AW.1): the page drops it when the
+/// form is built, and says so on the item, which stays, empty, in its place.
+#[gtest]
+fn a_saved_question_deleted_since_is_emptied_with_a_notice() {
+    let form = form_for(
+        &assignment(&["question:q1", "question:q99"]),
+        assignment_form(COURSE),
+    );
+    expect_that!(
+        errors_at(&form, "questions.#1"),
+        elements_are![eq(SAVED_CHOICE_GONE)]
+    );
+    expect_that!(value_at(&form, "questions.#1"), some(eq("")));
+    expect_that!(value_at(&form, "questions.#0"), some(eq("question:q1")));
+}
+
+/// A choice field whose `coerce` writes down every key it is handed.
+#[derive(Clone, Debug)]
+struct SpyChoice {
+    choices: Choices,
+    coerced: Arc<Mutex<Vec<String>>>,
+}
+
+impl PartialEq for SpyChoice {
+    fn eq(&self, other: &Self) -> bool {
+        self.choices == other.choices
+    }
+}
+
+impl ChoiceField for SpyChoice {
+    type Value = Ref<Question>;
+
+    fn choices(&self) -> &Choices {
+        &self.choices
     }
 
-    #[gtest]
-    fn a_forged_registered_item_is_refused_by_submission_accept() {
-        let wire = WireForm::from_model(
-            &assignment(&["question:q1", "question:q99"]),
-            FormSpec::default(),
-        );
-        let refused = Submission::accept(assignment_spec(), wire.values())
-            .expect_err("q99 is not one of the course's questions");
-        expect_that!(
-            refused_at(&refused, "questions.#1"),
-            elements_are![eq("not one of the available choices")]
-        );
-        expect_that!(refused.fields.len(), eq(1));
+    fn coerce(&self, key: &str) -> std::result::Result<Ref<Question>, ValidationMessage> {
+        self.coerced
+            .lock()
+            .expect("no test panics holding it")
+            .push(key.to_string());
+        Ok(Ref::new(key))
     }
+
+    fn key(&self, value: &Ref<Question>) -> String {
+        value.key.clone()
+    }
+}
+
+/// Membership comes first, in the blanket impl, so no `ChoiceField` can
+/// skip it: `coerce` only ever reads a key the list offers, and a forged one
+/// never reaches it (AS.3).
+#[gtest]
+fn coerce_never_sees_a_key_the_list_does_not_offer() {
+    let coerced = Arc::new(Mutex::new(Vec::new()));
+    let spy = SpyChoice {
+        choices: Choices::new(COURSE.iter().map(|q| Choice::new(q.id, q.text))),
+        coerced: Arc::clone(&coerced),
+    };
+    let spec = form! { Assignment { questions[] => { field: spy } } };
+    let _ = Submission::accept(spec, &sent(&["question:q1", "question:q99"]));
+    let seen = coerced.lock().expect("no test panics holding it").clone();
+    expect_that!(seen, not(is_empty()), "q1 was coerced");
+    expect_that!(seen, each(eq("question:q1")));
 }

@@ -10,7 +10,7 @@ use formoxus::path::NodePath;
 use formoxus::prelude::*;
 
 use super::FORM_ID;
-use formoxus::fields::Choice;
+use formoxus::fields::{Choice, Choices};
 use googletest::prelude::*;
 
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -426,4 +426,80 @@ fn an_invalid_radio_group_marks_the_group_not_the_radios() {
     expect_that!(radios, each(not(contains_substring("aria-invalid"))));
     // Still required, per radio: being invalid takes nothing away.
     expect_that!(radios, each(contains_substring("required=true")));
+}
+
+// ── A list is checked where it is built (decision AV.2) ──────────────────
+
+/// `""` is absence in formoxus, so a choice that submitted it could never be
+/// told from no answer: refused where the dev built the list, naming the
+/// choice by its label, since its key is the empty one.
+#[gtest]
+fn a_list_with_an_empty_key_is_refused_where_it_is_built() {
+    let message = super::panic_message(|| {
+        let _ = Choices::new([("AL", "Alabama"), ("", "Nowhere")]);
+    });
+    expect_that!(
+        message,
+        all![
+            contains_substring(r#""Nowhere""#),
+            contains_substring(r#"the key """#),
+            contains_substring("no answer"),
+        ]
+    );
+}
+
+/// Two choices with one key: the second could never be chosen, since the
+/// page submits only the key.
+#[gtest]
+fn a_list_with_a_duplicate_key_is_refused_naming_the_key() {
+    let message = super::panic_message(|| {
+        let _ = Choices::new([
+            ("AL", "Alabama"),
+            ("AK", "Alaska"),
+            ("AL", "Alabama, again"),
+        ]);
+    });
+    expect_that!(
+        message,
+        all![
+            contains_substring(r#"the key "AL""#),
+            contains_substring("never be chosen"),
+        ]
+    );
+}
+
+/// `choices:` builds its list the same way, so a built-in table that repeats
+/// a value is refused too, through the value's own text.
+#[gtest]
+fn a_choices_table_that_repeats_a_value_is_refused() {
+    let message = super::panic_message(|| {
+        let _ = empty_form(form! {
+            Address { state => { widget: select, choices: [("AL", "Alabama"), ("AL", "Again")] } }
+        });
+    });
+    expect_that!(message, contains_substring(r#"the key "AL""#));
+}
+
+/// Two choices may read the same: on a list loaded at run time that is the
+/// data, not the dev's mistake, so it is not refused (decision AV.2).
+#[gtest]
+fn two_choices_may_have_the_same_label() {
+    let choices = Choices::new([("q1", "Review"), ("q2", "Review")]);
+    expect_that!(choices.len(), eq(2));
+}
+
+/// Cloning shares the list rather than copying it: a field is cloned for
+/// every item it builds.
+#[gtest]
+fn a_clone_reads_the_same_choices() {
+    let choices = Choices::new(STATES.iter().copied());
+    let clone = choices.clone();
+    expect_that!(clone, eq(&choices));
+    expect_that!(
+        (&clone)
+            .into_iter()
+            .map(|c| c.key.clone())
+            .collect::<Vec<String>>(),
+        elements_are![eq("AL"), eq("AK")]
+    );
 }

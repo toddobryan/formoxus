@@ -95,6 +95,8 @@ mod snapshot;
 mod spec_constructors;
 #[path = "suite/specs.rs"]
 mod specs;
+#[path = "suite/stale_choices.rs"]
+mod stale_choices;
 #[path = "suite/submissions.rs"]
 mod submissions;
 #[path = "suite/trim.rs"]
@@ -126,6 +128,14 @@ pub const FORM_ID: &str = "[A-Za-z][A-Za-z0-9]{7}";
 pub const NOT_A_CHOICE: &str = "The choice you selected is not one of the allowed choices. It \
                                 may have been deleted after your page showed it, but before \
                                 you submitted.";
+
+/// The notice on a field whose saved value its list no longer offers, when
+/// the form is built from a model (decision AW.1): the value was dropped.
+pub const SAVED_CHOICE_GONE: &str = "The choice saved here is no longer available. Choose another.";
+
+/// The notice on a set that dropped ONE saved item for the same reason.
+pub const ONE_SAVED_CHOICE_GONE: &str =
+    "One of your saved choices is no longer available. It has been removed from the set.";
 
 /// What a server handler sees of `model`: its wire form, accepted afresh by
 /// an empty form, as `Submission::accept` does on every request.

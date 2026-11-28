@@ -8,7 +8,7 @@
 //! are for the nesting, where a path built wrong at one level shows up only
 //! two levels down.
 
-use super::{Harness, NOT_A_CHOICE, across_the_wire, render_to_html};
+use super::{Harness, NOT_A_CHOICE, SAVED_CHOICE_GONE, across_the_wire, render_to_html};
 use dioxus::prelude::*;
 use facet::Facet;
 use formoxus::nodes::{Edit, ItemValue};
@@ -517,20 +517,38 @@ fn the_courses_own_questions_pass_the_choices() {
     expect_that!(form.validate(), some(eq(&assignment())));
 }
 
-/// `choices:` on a LIST item is checked as it is on a set item
-/// (`raw_items.rs`, `set_item_errors.rs`): the outsider is refused on its own
-/// item, in a list inside an enum inside a list.
+/// A saved question that is no longer one of the course's, on a LIST item, in
+/// a list inside an enum inside a list (decision AW.1): when the form is
+/// built, the item is emptied rather than kept, and says why from the start.
+/// A list keeps the item, unlike a set (`set_item_errors.rs`), because its
+/// place in the order is the teacher's to fix: pick another question there,
+/// or remove it.
 #[gtest]
-fn a_question_outside_the_choices_is_refused_on_its_item() {
+fn a_saved_question_outside_the_choices_is_emptied_with_a_notice() {
     let mut form = form_for(&with_a_foreign_question(), spec_with_choices());
+    let path = NodePath::new("groups.#0.$All.questions.#1");
+    expect_that!(
+        form.collect_errors().fields.get(&path),
+        some(elements_are![eq(&ValidationMessage::from(
+            SAVED_CHOICE_GONE
+        ))]),
+        "there before anything is checked"
+    );
+    expect_that!(form.collect_errors().fields.len(), eq(1));
+    expect_that!(
+        form.collect_values().get(&path).map(String::as_str),
+        some(eq("")),
+        "the item stays, empty: q99 is not kept anywhere to be submitted"
+    );
+    // Checking replaces the notice: the emptied item is unanswered.
     expect_that!(form.validate(), none());
     let errors = form.collect_errors();
     expect_that!(errors.form, is_empty());
     expect_that!(
-        errors.fields.get("groups.#0.$All.questions.#1"),
-        some(elements_are![eq(&ValidationMessage::from(
-            "not one of the available choices"
-        ))])
+        errors.fields.get(&path),
+        some(not(contains(eq(&ValidationMessage::from(
+            SAVED_CHOICE_GONE
+        )))))
     );
     expect_that!(errors.fields.len(), eq(1));
 }

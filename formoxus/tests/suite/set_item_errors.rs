@@ -7,7 +7,7 @@
 //! (A value outside a set's static `choices:` is refused by the field; see
 //! the last section.)
 
-use super::render_to_html;
+use super::{ONE_SAVED_CHOICE_GONE, render_to_html};
 use dioxus::prelude::*;
 use facet::Facet;
 use formoxus::nodes::{Edit, ItemValue};
@@ -264,10 +264,11 @@ struct Picked {
     cities: BTreeSet<String>,
 }
 
-/// An item that is no longer one of the set's `choices:` is refused by the
-/// field itself, on that item, with no validator.
+/// A saved item that is no longer one of the set's `choices:` is dropped when
+/// the form is built (decision AW.1), and the set says so: on the set, since
+/// the item is gone. What is left is a set the user can submit.
 #[gtest]
-fn an_item_outside_the_choices_is_refused_on_that_item() {
+fn a_saved_item_outside_the_choices_is_dropped_with_a_notice_on_the_set() {
     let picked = Picked {
         cities: ["BOS", "XXX"].map(String::from).into(),
     };
@@ -275,11 +276,18 @@ fn an_item_outside_the_choices_is_refused_on_that_item() {
         &picked,
         form! { Picked { cities[] => { widget: select, choices: CITIES } } },
     );
-    expect_that!(form.validate(), none());
+    let errors = form.collect_errors();
     expect_that!(
-        form.collect_errors().fields.get("cities.#1"),
+        errors.fields.get("cities"),
         some(elements_are![eq(&ValidationMessage::from(
-            "not one of the available choices"
+            ONE_SAVED_CHOICE_GONE
         ))])
+    );
+    expect_that!(errors.fields.len(), eq(1), "nothing left at an item's path");
+    expect_that!(
+        form.validate(),
+        some(eq(&Picked {
+            cities: ["BOS"].map(String::from).into(),
+        }))
     );
 }

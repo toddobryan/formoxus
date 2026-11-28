@@ -1398,7 +1398,15 @@ AW. **DECIDED 2026-11-27 (Todd): a saved value the list no longer offers
           reaches it, but `FormState::validate` on a model built outside
           `form_for` still would, with AW.2's message. That is right.
 
-    4. **(Claude) Tests,** once 2 and 3 have landed:
+    4. **(Claude) Tests,** once 2 and 3 have landed. **DONE 2026-11-28;
+       `just ci` green (suite 1,084).** Where they are: 1, 2 and 6 in
+       `custom_fields.rs` section 5 (`QuestionChoice` over
+       `Ref<Question>`, a `SpyChoice` for `coerce`, `deferred_q` gone); 4
+       at the end of `choices.rs`; 5 in a new `stale_choices.rs` (all four
+       choosers, `Option` and required, the plural, gapless keys); 7 as
+       AW.1 tests in place. The notices' texts are `SAVED_CHOICE_GONE`
+       and `ONE_SAVED_CHOICE_GONE` in `tests/suite.rs`, beside
+       `NOT_A_CHOICE`.
        1. Bring back `custom_fields.rs`' `#[cfg(any())] mod deferred_q`,
           rewritten for a `QuestionChoice` over `Ref<Question>`: a listed
           key passes, an unlisted one is refused on its item, a forged one is
