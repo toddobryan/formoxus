@@ -576,6 +576,8 @@ fn form_for_impl<T: Clone + Debug + PartialEq + Facet<'static>>(
         None => FormMode::Blank,
     };
 
+    let mut errors: ErrorsByPath = ErrorsByPath::new();
+
     // The walk applies the spec as it builds, so every node is right the first
     // time; see `Walk`.
     let nodes = nodes_for(
@@ -588,12 +590,13 @@ fn form_for_impl<T: Clone + Debug + PartialEq + Facet<'static>>(
         },
         &NodePath::root(),
         /* optional */ false,
+        &mut errors,
     );
     FormState {
         spec,
         nodes,
         errors: Vec::new(),
-        field_errors: ErrorsByPath::default(),
+        field_errors: errors,
         _type: PhantomData,
     }
 }

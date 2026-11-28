@@ -145,6 +145,14 @@ never learns the disk was full or S3 was down. Both fields carry
 "deal with logging later. Probably before MVP." Claude's lean: `tracing`, which
 Dioxus already pulls in. Removing the two `expect`s is the reminder that it's done.
 
+**Also log (added 2026-11-27): duplicate choice labels.** `Choices::new`
+(`fields/choice_field.rs`, CUSTOM_FIELDS_PLAN AV) panics on an empty or a duplicate
+KEY, a bug in the dev's code, but not on two choices with the same label: on a
+run-time list that is the data (two "Review" questions, two students named alike),
+and a panic would take down a server function over something a teacher typed. The
+user cannot tell the two apart, so it is a warning to log. Todd's TODO in the code
+marks it; grep `TODO` there when logging lands.
+
 ## 8. Make the `use` style consistent (added 2026-11-19)
 
 Files mix two styles: one `use crate::{a::X, b::Y, …}` tree (rust-analyzer's default

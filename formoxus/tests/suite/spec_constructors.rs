@@ -9,6 +9,7 @@
 //! three routes to reach: built by `form_for` from a value, added by `AddItem`,
 //! and revealed by `ChooseVariant` inside an item.
 
+use super::NOT_A_CHOICE;
 use facet::Facet;
 use formoxus::attrs::FieldType;
 use formoxus::error::ValidationMessage;
@@ -273,7 +274,7 @@ fn choices_over_a_number_field_are_that_number() {
     );
     expect_that!(
         errors_at(form_for(&order(), spec()), &order_values("3", "AL"), "size"),
-        elements_are![eq("not one of the available choices")]
+        elements_are![eq(NOT_A_CHOICE)]
     );
 }
 
@@ -292,7 +293,7 @@ fn an_optional_field_chooses_among_what_it_holds() {
     let with_wrap = [("size", "1"), ("gift_wrap", "9"), ("state", "AL")];
     expect_that!(
         errors_at(form_for(&order(), spec()), &with_wrap, "gift_wrap"),
-        elements_are![eq("not one of the available choices")]
+        elements_are![eq(NOT_A_CHOICE)]
     );
     expect_that!(
         errors_at(
@@ -328,7 +329,7 @@ fn a_const_str_table_serves_a_string_field() {
             &order_values("1", "TX"),
             "state"
         ),
-        elements_are![eq("not one of the available choices")]
+        elements_are![eq(NOT_A_CHOICE)]
     );
 }
 
@@ -354,7 +355,7 @@ fn choices_reach_an_item() {
             &[("venues.#0.city", "Oslo"), ("venues.#0.capacity", "5")],
             "venues.#0.city",
         ),
-        elements_are![eq("not one of the available choices")]
+        elements_are![eq(NOT_A_CHOICE)]
     );
 }
 

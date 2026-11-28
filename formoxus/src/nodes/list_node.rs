@@ -7,7 +7,7 @@
 use crate::bound_field::{BoundField, List};
 use crate::error::FormAccessError;
 use crate::field_attrs::Validity;
-use crate::fields::Choice;
+use crate::fields::Choices;
 use crate::label_case::LabelCase;
 use crate::nodes::{Drafts, Edit, Items, Node, SpecsByPath, default_label};
 use crate::nodes::{NodeContext, RawValue};
@@ -250,7 +250,7 @@ impl Node for ListNode {
         }
     }
 
-    fn choices(&self, _case: LabelCase) -> Option<Vec<Choice>> {
+    fn choices(&self, _case: LabelCase) -> Option<Choices> {
         None
     }
 

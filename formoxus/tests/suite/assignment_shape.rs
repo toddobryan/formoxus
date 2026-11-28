@@ -8,7 +8,7 @@
 //! are for the nesting, where a path built wrong at one level shows up only
 //! two levels down.
 
-use super::{Harness, across_the_wire, render_to_html};
+use super::{Harness, NOT_A_CHOICE, across_the_wire, render_to_html};
 use dioxus::prelude::*;
 use facet::Facet;
 use formoxus::nodes::{Edit, ItemValue};
@@ -550,9 +550,7 @@ fn a_forged_question_is_refused_by_submission_accept() {
     expect_that!(refused.form, is_empty());
     expect_that!(
         refused.fields.get("groups.#0.$All.questions.#1"),
-        some(elements_are![eq(&ValidationMessage::from(
-            "not one of the available choices"
-        ))])
+        some(elements_are![eq(&ValidationMessage::from(NOT_A_CHOICE))])
     );
     expect_that!(refused.fields.len(), eq(1));
 }

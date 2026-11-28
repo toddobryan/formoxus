@@ -34,7 +34,7 @@ pub use variant_node::{VariantChoice, VariantNode};
 use crate::bound_field::OnFieldEvent;
 use crate::classes::Classes;
 use crate::error::FormAccessError;
-use crate::fields::Choice;
+use crate::fields::Choices;
 use crate::form::Contents;
 use crate::form::FieldSpec;
 use crate::label_case::{LabelCase, ToCase};
@@ -180,7 +180,7 @@ pub trait Node: Debug {
     /// the first `Some`.
     fn absent_owner(&self, prefix: &NodePath, path: &NodePath) -> Option<NodePath>;
 
-    fn choices(&self, case: LabelCase) -> Option<Vec<Choice>>;
+    fn choices(&self, case: LabelCase) -> Option<Choices>;
 }
 
 impl Clone for Box<dyn Node> {

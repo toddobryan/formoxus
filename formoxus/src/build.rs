@@ -8,6 +8,7 @@ use facet::{
 };
 use formoxus_spec::FieldType;
 
+use crate::fields::saved_choices_gone;
 use crate::form::FieldSpec;
 use crate::nodes::LeafArgs;
 use crate::nodes::{
@@ -15,6 +16,7 @@ use crate::nodes::{
     VariantChoice, VariantNode, is_file_upload,
 };
 use crate::path::{ITEM_SIGIL, NodePath, item_segment};
+use crate::stores::ErrorsByPath;
 use crate::type_registry::TypeRegistry;
 
 /// Which mode the whole walk is in — fixed at the root by which constructor the
@@ -244,13 +246,14 @@ pub(crate) fn nodes_for(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Vec<Box<dyn Node>> {
     match &shape.ty {
         Type::User(UserType::Struct(struct_type)) => {
-            fields_from_struct(struct_type, peek, walk, prefix, optional)
+            fields_from_struct(struct_type, peek, walk, prefix, optional, errors)
         }
         Type::User(UserType::Enum(enum_type)) => {
-            fields_from_enum(enum_type, peek, walk, prefix, optional)
+            fields_from_enum(enum_type, peek, walk, prefix, optional, errors)
         }
         _ => panic!("form_for only handles structs and enums, got {shape}"),
     }
@@ -262,6 +265,7 @@ fn fields_from_struct(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Vec<Box<dyn Node>> {
     let peek_struct = peek.map(|p| {
         p.into_struct()
@@ -276,7 +280,14 @@ fn fields_from_struct(
                 ps.field_by_name(field.name)
                     .expect("field came from this shape, so it exists on the value")
             });
-            node_for(field, field_peek, walk, &prefix.join(field.name), optional)
+            node_for(
+                field,
+                field_peek,
+                walk,
+                &prefix.join(field.name),
+                optional,
+                errors,
+            )
         })
         .collect()
 }
@@ -330,6 +341,7 @@ pub(crate) fn variant_nodes(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Vec<Box<dyn Node>> {
     variant
         .data
@@ -340,7 +352,14 @@ pub(crate) fn variant_nodes(
                 pe.field_by_name(field.name)
                     .expect("field belongs to the active variant, so access can't error")
             });
-            node_for(field, field_peek, walk, &prefix.join(field.name), optional)
+            node_for(
+                field,
+                field_peek,
+                walk,
+                &prefix.join(field.name),
+                optional,
+                errors,
+            )
         })
         .collect()
 }
@@ -354,6 +373,7 @@ fn fields_from_enum(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Vec<Box<dyn Node>> {
     let peek_enum = peek.map(|p| {
         p.into_enum()
@@ -361,7 +381,7 @@ fn fields_from_enum(
     });
     let variant = chosen_variant(enum_type, peek_enum, walk, prefix)
         .expect("Variant should not be Unchosen here.");
-    variant_nodes(variant, peek_enum, walk, prefix, optional)
+    variant_nodes(variant, peek_enum, walk, prefix, optional, errors)
 }
 
 /// The node for one declared *field* — the common case, where the name and
@@ -372,8 +392,17 @@ fn node_for(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
-    node_for_shape(field.shape(), field.name, peek, walk, prefix, optional)
+    node_for_shape(
+        field.shape(),
+        field.name,
+        peek,
+        walk,
+        prefix,
+        optional,
+        errors,
+    )
 }
 
 /// The node for a shape that is *named separately* from where it came from.
@@ -389,20 +418,22 @@ pub(crate) fn node_for_shape(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
     let spec = walk.spec_for(prefix);
     // Every leaf is built from one of these. `prefix` is already the leaf's own
     // full path, with `name` qualified on.
-    let leaf = |peek, shape| LeafArgs {
+    let leaf = |peek, shape, errors| LeafArgs {
         name,
         path: prefix,
         peek,
         optional,
         spec,
         shape,
+        errors,
     };
     if let Ok(option_def) = shape.def.into_option() {
-        return option_node(option_def, name, peek, walk, prefix);
+        return option_node(option_def, name, peek, walk, prefix, errors);
     } else if let Some(ctor) = spec
         .and_then(|s| s.node.as_ref())
         .or_else(|| TypeRegistry::field_in(walk.types, shape).map(|f| &f.node_ctor))
@@ -424,23 +455,25 @@ pub(crate) fn node_for_shape(
         // the `Option` and comes back here with the same path, the inner shape and
         // the inner peek, so a field on an `Option<Span>` path holds a `Span`, as
         // its `Value` says. Checked first, it would be handed the `Option`'s peek.
-        return ctor.build(leaf(peek, shape));
+        return ctor.build(leaf(peek, shape, errors));
     } else if is_file_upload(shape) {
-        return Box::new(file_node(name, peek, walk, prefix, optional));
+        return Box::new(file_node(name, peek, walk, prefix, optional, errors));
     }
 
     match shape.def {
-        Def::Set(set_def) => set_node(set_def.t, name, peek, walk, prefix, optional),
+        Def::Set(set_def) => set_node(set_def.t, name, peek, walk, prefix, optional, errors),
         Def::List(list_def) if spec.is_some_and(|spec| spec.treat_as_set) => {
-            set_node(list_def.t, name, peek, walk, prefix, optional)
+            set_node(list_def.t, name, peek, walk, prefix, optional, errors)
         }
-        Def::List(list_def) => list_node(list_def.t, name, peek, walk, prefix, optional),
+        Def::List(list_def) => list_node(list_def.t, name, peek, walk, prefix, optional, errors),
         _ => match &shape.ty {
             Type::User(UserType::Struct(st)) => {
                 refuse_unregistered_newtype(shape, st, prefix);
-                struct_node(shape, name, peek, walk, prefix, optional)
+                struct_node(shape, name, peek, walk, prefix, optional, errors)
             }
-            Type::User(UserType::Enum(enum_type)) => enum_node(enum_type, name, peek, walk, prefix),
+            Type::User(UserType::Enum(enum_type)) => {
+                enum_node(enum_type, name, peek, walk, prefix, errors)
+            }
             _ => panic!(
                 "{prefix}: formoxus has no field for a `{shape}`, and no list gives it one. \
                  List it in the `formoxus::types!` this form reads through `FormoxusTypes` \
@@ -495,6 +528,7 @@ fn option_node(
     peek: Option<Peek<'_, 'static>>,
     walk: Walk<'_>,
     prefix: &NodePath,
+    errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
     let inner_peek = peek.and_then(|p| {
         p.into_option()
@@ -508,6 +542,7 @@ fn option_node(
         walk,
         prefix,
         /* optional */ true,
+        errors,
     );
     Box::new(OptionNode { inner })
 }
@@ -530,6 +565,7 @@ fn list_node(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
     let items: Vec<Box<dyn Node>> = peek
         .map(|p| {
@@ -554,6 +590,7 @@ fn list_node(
                         walk,
                         &prefix.join_item(i),
                         /* optional */ false,
+                        errors,
                     )
                 })
                 .collect()
@@ -572,7 +609,15 @@ fn list_node(
         (0..min_items.unwrap_or(0))
             .map(|i| {
                 let item = item_segment(i);
-                node_for_shape(shape, &item, None, walk, &prefix.join_item(i), false)
+                node_for_shape(
+                    shape,
+                    &item,
+                    None,
+                    walk,
+                    &prefix.join_item(i),
+                    false,
+                    errors,
+                )
             })
             .collect()
     } else {
@@ -650,6 +695,7 @@ fn set_node(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
     let spec = walk.spec_for(prefix);
     let comparator = spec
@@ -675,28 +721,46 @@ fn set_node(
                 ),
             };
             comparator.item_order.sort_peeks(&mut items);
-            items
-                .into_iter()
-                .enumerate()
-                .map(|(i, element)| {
-                    // An item's KEY is its name — not its index. At construction
-                    // the two coincide, but they part company the moment an item
-                    // is added or removed; see `item_segment`. And unlike
-                    // `struct_node`, which passes `prefix` straight through,
-                    // nothing upstream has qualified this on yet, so do it here.
-                    // Keeping this in step with `collect_values` is what keeps
-                    // the leaf paths and the store keys the same strings.
-                    let item = item_segment(i);
-                    node_for_shape(
-                        shape,
-                        &item,
-                        Some(element),
-                        walk,
-                        &prefix.join_item(i),
-                        /* optional */ false,
-                    )
-                })
-                .collect()
+            let mut kept: Vec<Box<dyn Node>> = Vec::with_capacity(items.len());
+            let mut dropped = 0;
+            for element in items {
+                // An item's KEY is its name — not its index. At construction
+                // the two coincide, but they part company the moment an item
+                // is added or removed; see `item_segment`. And unlike
+                // `struct_node`, which passes `prefix` straight through,
+                // nothing upstream has qualified this on yet, so do it here.
+                // Keeping this in step with `collect_values` is what keeps
+                // the leaf paths and the store keys the same strings.
+                //
+                // Counted from the items KEPT, not from the element's place,
+                // so one dropped below leaves no gap in the keys and the first
+                // render still shows what will be saved.
+                let key = kept.len();
+                let item_path = prefix.join_item(key);
+                let node = node_for_shape(
+                    shape,
+                    &item_segment(key),
+                    Some(element),
+                    walk,
+                    &item_path,
+                    /* optional */ false,
+                    errors,
+                );
+                // A notice at the item's OWN path means the item is a choice
+                // its list no longer offers (`LeafArgs::node`, decision AW.1):
+                // drop it, and say so once, on the set. A notice deeper down,
+                // at a field of a struct item, stays on that field, and the
+                // item stays.
+                if errors.shift_remove(&item_path).is_some() {
+                    dropped += 1;
+                } else {
+                    kept.push(node);
+                }
+            }
+            if dropped > 0 {
+                errors.insert(prefix.clone(), vec![saved_choices_gone(dropped)]);
+            }
+            kept
         })
         .unwrap_or_default();
 
@@ -748,6 +812,7 @@ fn struct_node(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
     let spec = walk.spec_for(prefix);
     if let Some(spec) = spec {
@@ -766,7 +831,7 @@ fn struct_node(
         label: spec.and_then(|s| s.label.clone()),
         help_text: spec.and_then(|s| s.help_text.clone()),
         validator: spec.and_then(|s| s.validator.clone()),
-        nodes: nodes_for(shape, peek, walk, prefix, /* optional */ false),
+        nodes: nodes_for(shape, peek, walk, prefix, /* optional */ false, errors),
     })
 }
 
@@ -780,6 +845,7 @@ fn enum_node(
     peek: Option<Peek<'_, 'static>>,
     walk: Walk<'_>,
     prefix: &NodePath,
+    errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
     let peek_enum = peek.map(|p| {
         p.into_enum()
@@ -811,6 +877,7 @@ fn enum_node(
                     walk,
                     &prefix.join_variant(v.name),
                     /* optional */ false,
+                    errors,
                 )
             })
             .unwrap_or_default(),
@@ -829,6 +896,7 @@ fn file_node(
     walk: Walk<'_>,
     prefix: &NodePath,
     optional: bool,
+    _errors: &mut ErrorsByPath,
 ) -> FileNode {
     let spec = walk.spec_for(prefix);
     // Every variant has a `name`, so the active one's is read the same way.

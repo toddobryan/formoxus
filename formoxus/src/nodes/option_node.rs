@@ -1,7 +1,7 @@
 use dioxus::core::Element;
 
 use crate::error::FormAccessError;
-use crate::fields::Choice;
+use crate::fields::Choices;
 use crate::label_case::LabelCase;
 use crate::nodes::{
     Drafts, Edit, FilesByPath, Node, NodeContext, RawValue, SpecsByPath, ValuesByPath,
@@ -97,7 +97,7 @@ impl Node for OptionNode {
         }
     }
 
-    fn choices(&self, _case: LabelCase) -> Option<Vec<Choice>> {
+    fn choices(&self, _case: LabelCase) -> Option<Choices> {
         None
     }
 }

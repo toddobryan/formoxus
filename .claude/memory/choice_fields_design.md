@@ -202,6 +202,25 @@ mechanisms answering separate questions, which is the conclusion
   render` is a plain function with no scope; reading the store there subscribes
   whoever called it, and one keystroke re-renders the whole form. This is the
   same constraint that forced one-component-per-leaf ([[facet-form-spike]]).
-- `widget_matrix` in the examples crate is the check: implementing
-  `Select`/`RadioGroup` for real should move cells from PANIC to ok, and the
-  45/84 baseline is what to compare against.
+- `widget_matrix` is GONE (2026-11-27); the check is the suite's
+  `builtin_widgets` Sampler test.
+
+## 2026-11-27 later: AV and AW (CUSTOM_FIELDS_PLAN)
+
+- **AV:** the list is an opaque `Choices` (over `Arc<[Choice]>`), built only
+  by `Choices::new`, which refuses empty and duplicate keys. Why not just
+  return `Arc<[Choice]>`: a dev holding a `Vec` would write
+  `.clone().into()` and copy on every call anyway; making them HOLD a
+  formoxus type is what makes the derived `Clone` cheap. A field is cloned
+  per node, so `questions[]` x 500 choices was 20 copies plus one per render.
+  The dev method is `ChoiceField::choices()`; the sealed `Field` one is
+  `choices_option(Sealed)`. They cannot share a name: the blanket impl makes
+  every `ChoiceField` a `Field`, and rustc resolves by name before arguments.
+- **AW:** a saved value the list no longer offers is DROPPED, never shown
+  as a disabled stale option (its label is gone, only an unseen key is left,
+  and formoxus submits from state, not the DOM). At build: dropped with a
+  notice (on the set as a whole for the multiples); an Option field becomes
+  `None` silently otherwise. At submit: only the server knows; Todd's message
+  ("...may have been deleted after your page showed it..."). After `absorb`
+  the browser's list stays stale: the spec is built once, the resource does
+  not rerun.

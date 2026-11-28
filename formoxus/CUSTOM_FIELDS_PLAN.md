@@ -713,11 +713,84 @@ AU. **DECIDED 2026-11-27 (Todd): `Field::choices()` is sealed, and
        formoxus it can be neither called nor usefully overridden; the blanket
        `ChoiceField` impl returns `Some`, and `Newtype` passes it through.
     2. **`const HAS_CHOICES: bool = false`,** `true` from the blanket impl,
-       for `form!`'s `field:` checks (5.7.3), since `form!` reads a const at
+       for `form!`'s `field:` checks (5.7.5), since `form!` reads a const at
        compile time and cannot call a method. A const cannot be sealed, so
        its doc says only the blanket impl sets it.
     3. `newtypes.rs`' `Loud` test field stops overriding `choices`; the
        delegation is tested through a `Newtype` over a `ChoiceField`.
+
+AV. **DECIDED 2026-11-27 (Todd): the list is a formoxus `Choices`, and the
+    dev-facing method is the one called `choices()`.** Amends AU.1.
+    1. **Why a type of formoxus's own.** A field is cloned once per node, so
+       `questions[]` with 20 items chosen from 500 questions holds 20 copies
+       of the list, and `choices()` copies it again on every render.
+       Returning `Arc<[Choice]>` would not stop that, only move it: a dev
+       holding a `Vec<Choice>` writes `self.list.clone().into()`, which
+       copies on every call just the same. So formoxus owns the container:
+       **`Choices`, an opaque newtype over `Arc<[Choice]>`,** built only by
+       `Choices::new(impl IntoIterator<Item = impl Into<Choice>>)`. A dev's
+       struct must hold one, so the `Clone` it derives is an `Arc` bump
+       whatever the dev does.
+    2. **`Choices::new` is where a bad list is refused,** where the dev built
+       it rather than where a form is built: an empty key (it reads as no
+       answer, and could never be chosen), and, new, **a duplicate key**
+       (the second pair with a key can never be reached, and nothing catches
+       it today). The empty-key check in `LeafArgs::node` and the one in
+       `ScalarChoices::new` both go. **Duplicate labels are not refused:**
+       on a run-time list they are the data (two units each with a
+       "Review" question), and a panic would take down a server function
+       over something a teacher typed. They are a warning to log once
+       formoxus logs (Todd's TODO in the code; pre-publish checklist, 7).
+    3. **The rename.** `ChoiceField::options()` becomes
+       **`ChoiceField::choices(&self) -> &Choices`**, since the dev-facing
+       method should have the apt name. The sealed one on `Field` becomes
+       **`Field::choices_option(&self, Sealed) -> Option<Choices>`.** They
+       cannot share a name: a type implementing `ChoiceField` also
+       implements `Field` through the blanket impl, so with both traits in
+       scope `my_field.choices()` is ambiguous (rustc picks a method by name
+       before it looks at arguments, so `Sealed` does not help).
+    4. **`WidgetProps`' `choices` holds a `Choices` too,** so the copy on
+       every render goes with the copy per node.
+
+AW. **DECIDED 2026-11-27 (Todd): a saved value the list no longer offers
+    is dropped, with a message, never shown as a stale option.** It happens
+    when someone changes the database while a user has the page open, or
+    before the page loads. Considered and dropped: a disabled `<option>`
+    showing the stale key. Its label went with the list, so only the key is
+    left (`question:q1`), which the user never saw; and formoxus submits
+    from its own state, not the DOM, so a disabled option is still
+    submitted and still refused. Two moments, two messages (wording mine,
+    drafts until the doc pass):
+    1. **When the form is built** (`form_for` over a model whose saved
+       question was deleted earlier). The browser's own list lacks the key,
+       so the browser can act: **the key is dropped from the form's state,**
+       and the field shows as it would with nothing selected, with
+       "The choice saved here is no longer available. Choose another." as
+       an error on it, there from the first render. A required field's
+       first check replaces it with "required"; **an optional field becomes
+       `None`, which is valid,** so the message is a notice that never
+       blocks a submit, but without it a user submitting without looking
+       would silently lose the saved reference (Todd, I). All four choosers:
+       `Select` and `RadioGroup` show nothing selected; for
+       **`CheckboxMultiple` and `SelectMultiple`** the stale item is
+       removed from the set, and since no item is left to hang the message
+       on, it goes on the set as a whole: "One of your saved choices is no
+       longer available. It has been removed from the set." (Todd, K),
+       with a plural form when more than one went.
+    2. **When the form is submitted** (the page offered the question, and it
+       was deleted before submit). Only the server knows. It refuses with
+       "The choice you selected is not one of the allowed choices. It may
+       have been deleted after your page showed it, but before you
+       submitted." (Todd, F), replacing "not one of the available choices"
+       for every membership refusal, a forged key's included: a forger
+       needs no better message. The browser keeps offering the key, since
+       its own list still has it.
+    3. **The browser's list stays stale after a refusal at submit.**
+       `Form::absorb` writes the reply into the form that already exists;
+       the spec, and the `Choices` in it, were built once by `use_form`'s
+       initializer, and the `use_resource` that loaded the list has resolved
+       and does not rerun. Restarting it and remounting the form would load
+       a fresh list but throw away the user's other edits.
 
 ## Traps
 
@@ -1211,7 +1284,121 @@ AU. **DECIDED 2026-11-27 (Todd): `Field::choices()` is sealed, and
           node's own `choices`, the build-time widget check) and `Newtype`'s
           delegation pass a `Sealed`.
 
-    2. **(Claude) Tests,** once 1's shape is settled:
+    2. **(Todd) `Choices` and the rename (AV).** **Done 2026-11-27 (Todd);
+       `just ci` and `just e2e` green.** `Choices` reads as a slice through
+       `Deref` and `IntoIterator for &Choices`; `choices_option` returns an
+       owned `Option<Choices>`; docs (mine) followed. `Choices` beside `Choice`
+       in `fields/choice_field.rs`, exported from `fields`; its `new` refuses
+       an empty key and a duplicate one (panics, since a list is the dev's
+       code: say which key, and for an empty one that it reads as no
+       answer). `ChoiceField::options` becomes `choices(&self) -> &Choices`,
+       `ScalarChoices` holds a `Choices`, `Field::choices(Sealed)` becomes
+       `choices_option(Sealed) -> Option<Choices>` (and `Newtype`'s
+       delegation), and `WidgetProps`' `choices` becomes `Option<Choices>`,
+       which the four choosers iterate as before. Then the empty-key check
+       in `LeafArgs::node` and `ScalarChoices::new` goes.
+
+    3. **(Todd) A stale saved value is dropped, with a message (AW).**
+       **1 to 4 DONE 2026-11-28** (Todd; `set_node`'s loop written by
+       Claude at his request): builds clean, inline tests green; the suite
+       has the three expected failures listed in 4.7. Membership is
+       `Choices::has_key`. **6 DONE 2026-11-28 (Claude):** the new text, the
+       trait's docs (items 1 and 2 now describe AW), and the six tests
+       that pin it read one `NOT_A_CHOICE` const in `tests/suite.rs`.
+       **5.7.3 DONE**; the suite's three expected failures are 4.7's.
+       1. **At build: a `&mut ErrorsByPath` passed beside the `Walk`**
+          (Todd, 2026-11-27). The walk builds nodes and returns them; it has
+          no way to hand back an error, and errors no longer live on nodes
+          (ERRORS_PLAN). Considered and dropped: a `RefCell` on `Walk`
+          (checked at run time, for an access pattern that is exclusive by
+          construction), a `&mut` on `Walk` (it stops being `Copy`, and every
+          pass needs a `reborrow()` helper), and `Option<&mut …>` (its one
+          difference from an empty map is `items.rs`, below, which a
+          `debug_assert!` covers better). So:
+          1. **Every walk function that can reach a leaf** gains `errors:
+             &mut ErrorsByPath`, beside its `walk`: 11 of the 13 that take a
+             `Walk` in `build.rs`. Not the one at `build.rs:298`, which only
+             finds the chosen `Variant`, and not `file_node`
+             (`build.rs:829`), since a file is never a choice. The longest
+             goes from 6 parameters to 7, which `clippy::too_many_arguments`
+             allows (it fires above 7).
+          2. **Each call site passes `errors`** as it is: passing a
+             `&mut` to a `&mut` parameter reborrows it for that one call,
+             so nothing else is written. A `.map(|…| node_for_shape(…,
+             errors, …))` closure captures it mutably, which `map` allows;
+             the borrow ends when the iterator is collected.
+          3. **The `leaf` closure in `node_for_shape` (`build.rs:396`)**
+             cannot capture `errors`, since it is made at the top and the
+             function goes on using `errors` while it exists. Either it
+             takes `errors` as an argument, or the few `LeafArgs` are built
+             inline.
+          4. **The three roots:** `form_for_impl` (`form/state.rs:584`)
+             makes the map, passes `&mut`, and puts it in the new state's
+             `field_errors` (today `ErrorsByPath::default()`), which
+             `use_form` already seeds the errors store from.
+             `VariantNode`'s rebuild (`variant_node.rs:121`) passes a local
+             map it drops: it is always `FormMode::Blank`, so nothing comes
+             from a model and nothing is written. `Items`' new item
+             (`items.rs:257`) passes a local map too, then checks it:
+             ```rust
+             debug_assert!(
+                 dropped.is_empty(),
+                 "{path}: an adder supplied a value that is not one of the \
+                  field's choices, so it was left out; give the adder one of \
+                  the offered keys",
+             );
+             ```
+             An item there is `FormMode::Populated` from a value a dev's
+             custom adder supplied (`ItemValue`), so an unoffered one is the
+             dev's bug, never the data's: loud in a debug build, dropped
+             without a message in release. The built-in adders only add
+             what the user picked from the list.
+       2. **The leaf: `LeafArgs` carries the map, and `LeafArgs::node`
+          drops the value.** `LeafArgs` gets `pub(crate) errors: &'a mut
+          ErrorsByPath`. A `pub(crate)` field means nothing outside formoxus
+          can build a `LeafArgs`, which nothing does; a `NodeCtor` is handed
+          one by value, and its `Fn(LeafArgs<'_>)` already takes any
+          lifetime. `LeafArgs` is the one way a dev's `NodeCtor` leaf gets
+          the check. In `LeafArgs::node`, after `populate`: if
+          `F::HAS_CHOICES` and the value is `FieldValue::Valid(v)` whose
+          `field.format(&v)` is not a key of
+          `field.choices_option(Sealed::new())`, set the value to
+          `FieldValue::Empty` and insert AW.1's leaf message at `self.path`.
+          `format`, not `key`: the node knows only `F: Field`, and the
+          blanket impl's `format` is `key`, which `Newtype` passes through.
+       3. **The set: drop the item, count it, and move the notice up**
+          (`set_node`, `build.rs:646`). Items are built one by one from the
+          sorted peeks, each named by `item_segment(i)`. Instead of
+          `enumerate`, keep a counter of items KEPT: build each element with
+          the counter's key; once `node_for_shape` returns (its reborrow of
+          `errors` has ended), `errors.shift_remove(&item_path)`, and if
+          that found a notice, count one dropped and discard the node
+          without advancing the counter. `shift_remove`, not
+          `swap_remove`, so the other errors keep their order. The keys
+          stay gapless, which `SETS_PLAN.md` 5c needs ("the first render
+          shows what will be saved"). After the loop, if any were dropped,
+          insert AW.1's set message at `prefix`, singular or plural. Only a
+          notice at the item's own path counts: a set of structs whose item
+          holds a stale leaf keeps the item, and the notice stays on the
+          leaf.
+       4. **Messages (mine): WRITTEN 2026-11-28.** Beside `not_a_choice()`
+          in `choice_field.rs`: `saved_choice_gone()` for the leaf, and
+          `saved_choices_gone(dropped: usize)` for the set (singular or
+          plural; `debug_assert!`s `dropped > 0`). Each carries
+          `#[expect(dead_code)]` until 2 and 3 called them; both are now
+          called and the `expect`s are gone.
+       5. **Trap: `reset` brings the notice back.** `Form::reset` returns to
+          `use_form`'s first snapshot, which holds the build-time errors.
+          That is right (the reset form is the stale one again). A
+          successful `absorb` moves the snapshot and clears them.
+       6. **At submit:** `not_a_choice()` says AW.2's message instead. One
+          line; the tests that pin the old text follow.
+       7. **Trap: `check` on a value from the model.** The blanket impl's
+          `check` refuses a non-member too; after 1 a stale value never
+          reaches it, but `FormState::validate` on a model built outside
+          `form_for` still would, with AW.2's message. That is right.
+
+    4. **(Claude) Tests,** once 2 and 3 have landed:
        1. Bring back `custom_fields.rs`' `#[cfg(any())] mod deferred_q`,
           rewritten for a `QuestionChoice` over `Ref<Question>`: a listed
           key passes, an unlisted one is refused on its item, a forged one is
@@ -1222,8 +1409,27 @@ AU. **DECIDED 2026-11-27 (Todd): `Field::choices()` is sealed, and
           result through `form_for` and `Submission::accept`; a dev choice
           field's `default_widget` is a `select`.
        3. Unchanged and green: every built-in `choices:` test.
+       4. `Choices::new` refuses an empty key and a duplicate one, each
+          naming the key (AV.2).
+       5. A stale value at build, on all four choosers (AW.1): `form_for`
+          over a model holding a key the list lacks renders nothing
+          selected (or the set without it), shows the message from the first
+          render, and `values()` no longer holds the key; on an `Option`
+          field the form validates and submits as `None`; on a required one
+          the first check gives "required".
+       6. A stale value at submit (AW.2): the client's list offers the key,
+          the server's does not, and `Submission::accept` refuses it on its
+          item with AW.2's message.
+       7. **Rewrite the three tests that pin the old behaviour** (a stale
+          value kept, refused at validate), failing since 5.7.3.2 and 5.7.3.3:
+          `assignment_shape::a_question_outside_the_choices_is_refused_on_its_item`
+          (a `Vec` item: now empty, with the notice, then "required"),
+          `set_item_errors::an_item_outside_the_choices_is_refused_on_that_item`
+          (now dropped, the notice on the set), and
+          `sets::an_item_that_is_no_longer_a_choice_shows_its_value` (no
+          longer drawn). Each becomes a test of AW.1, not a deletion.
 
-    3. **(Claude) `form!`'s side.** **Trap: `form!` decides "this path has
+    5. **(Claude) `form!`'s side.** **Trap: `form!` decides "this path has
        choices" from the `choices:` key itself,** so with
        `field: QuestionChoice { … }` it sees none, and a `widget:
        radio_group` on a listed `Ref<Question>` read as text would be refused
@@ -1232,13 +1438,19 @@ AU. **DECIDED 2026-11-27 (Todd): `Field::choices()` is sealed, and
        `field:` checks. Then the `choices:` and `field:` docs: AS's rules, a
        two-sided example, AS.5's two traps.
 
-    4. **(Claude) An example and its e2e test, in a pair.** A test form at
-       `/t/<slug>` whose choices come from a server function that sleeps
-       before answering, read through `use_resource`, with the form rendered
-       only once it has a value; the submit server function builds the same
-       spec from its own copy of the list. The e2e test waits for the
-       options, picks one, submits, and sees it come back; and checks that a
-       key the server did not offer is refused.
+    6. **(Claude) Examples and their e2e tests, in pairs.** Two test forms
+       at `/t/<slug>` whose choices come from a server function that sleeps
+       before answering (Todd, 2026-11-27: both hooks):
+       1. **Through `use_resource`:** the browser loads the list, and the
+          form is rendered only once it has a value.
+       2. **Through `use_server_future`:** the server renders the options
+          and the page hydrates them, with no loading state.
+
+       In both, the submit server function builds the same spec from its
+       own copy of the list. Each e2e test waits for the options, picks one,
+       submits, and sees it come back; checks that a key the server did not
+       offer is refused; and, with the server's list changed between load
+       and submit, sees AW.2's message.
 
 - [ ] **6.** (Todd) The per-type widget, chosen at build (P). Rewritten
       2026-11-25 by Claude; the render-time version (6.1 to 6.5 of

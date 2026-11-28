@@ -8,7 +8,7 @@
 //! (`days.#2` = `Friday`). There is no shape to check, so the parse is the
 //! check, and everything after the add is what any other item gets.
 
-use super::{store_keys, with_store_keys};
+use super::{NOT_A_CHOICE, store_keys, with_store_keys};
 use dioxus::prelude::*;
 use facet::Facet;
 use formoxus::nodes::{Edit, ItemValue};
@@ -177,9 +177,7 @@ fn a_raw_entry_outside_the_choices_is_refused_on_the_item() {
     expect_that!(form.validate(), none());
     expect_that!(
         form.collect_errors().fields.get(&at),
-        some(elements_are![eq(&ValidationMessage::from(
-            "not one of the available choices"
-        ))])
+        some(elements_are![eq(&ValidationMessage::from(NOT_A_CHOICE))])
     );
 }
 

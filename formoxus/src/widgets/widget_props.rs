@@ -10,7 +10,7 @@ use crate::bound_field::{BoundField, Leaf, NodeKind, OnFieldEvent, Set};
 use crate::classes::Classes;
 use crate::defaults::Formoxus;
 use crate::field_attrs::FieldAttrs;
-use crate::fields::Choice;
+use crate::fields::Choices;
 use crate::form::Contents;
 use crate::nodes::FormWide;
 use crate::path::NodePath;
@@ -53,10 +53,11 @@ pub struct WidgetProps<K: NodeKind = Leaf> {
     /// to the inner one's element. A widget merges them into what it
     /// spreads, as [`current_attrs`](Self::current_attrs) shows.
     pub extra_attrs: Vec<Attribute>,
-    /// The field's choices, read from it on every render (`Field::choices`),
-    /// so a field whose choices change is shown with the new ones. `None` for
-    /// a field without any; a chooser over a `bool` then offers true/false.
-    pub choices: Option<Vec<Choice>>,
+    /// The field's choices, read from it on every render (and shared, not
+    /// copied), so a field whose choices change is shown with the new ones.
+    /// `None` for a field without any; a chooser over a `bool` then offers
+    /// true/false.
+    pub choices: Option<Choices>,
     pub(crate) field: BoundField<K>,
 }
 
@@ -210,7 +211,7 @@ impl<K: NodeKind> WidgetProps<K> {
 pub struct SetWidgetProps {
     /// Every value the set may hold, each one a box to tick or an option to
     /// select.
-    pub choices: Vec<Choice>,
+    pub choices: Choices,
     /// The values the set holds now, as raw strings, in its sorted order.
     pub chosen: Vec<String>,
     /// Whether the set needs at least one item (`min_items:` above zero),

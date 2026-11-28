@@ -5,10 +5,10 @@ use facet::{Def, Facet, Partial, ReflectError, Shape, Type, UserType};
 use formoxus_spec::{Attr, AttrKey, AttrValue, FileType};
 
 use crate::bound_field::BoundField;
+use crate::fields::Choices;
 use crate::{
     error::{FormAccessError, ValidationMessage},
     field_attrs::FieldAttrs,
-    fields::Choice,
     file::{FileMeta, FileUpload, format_size},
     label_case::LabelCase,
     nodes::{
@@ -289,7 +289,7 @@ impl Node for FileNode {
         None
     }
 
-    fn choices(&self, _case: LabelCase) -> Option<Vec<Choice>> {
+    fn choices(&self, _case: LabelCase) -> Option<Choices> {
         None
     }
 }

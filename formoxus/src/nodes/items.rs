@@ -250,6 +250,7 @@ impl Items {
             Some(value) if value.peek().is_some() => (value.peek(), FormMode::Populated),
             _ => (None, FormMode::Blank),
         };
+        let mut dropped = ErrorsByPath::default();
         let mut node = node_for_shape(
             self.shape,
             name,
@@ -266,7 +267,15 @@ impl Items {
             // own shape (`Vec<Option<T>>`), which the walk peels.
             /* optional */
             false,
+            &mut dropped,
         );
+        debug_assert!(
+            dropped.is_empty(),
+            "{my_path}: an adder supplied a value that is not one of the \
+            field's choices, so it was left out; give the adder one of \
+            the offered keys",
+        );
+
         // An entry is the string the wire would carry at the item's own path, so the
         // item takes it the way a rebuild from the wire does: a leaf parses it, a
         // unit-enum item chooses that variant or remembers an unknown name.

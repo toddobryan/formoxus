@@ -11,7 +11,7 @@ use formoxus::attrs::AttrSet;
 use formoxus::attrs::{Attr, AttrKey, AttrValue, InputType as T};
 use formoxus::classes::Classes;
 use formoxus::field_attrs::FieldAttrs;
-use formoxus::fields::Choice;
+use formoxus::fields::{Choice, Choices};
 use formoxus::path::NodePath;
 use formoxus::stores::{ErrorsByPath, ValuesByPath};
 use formoxus::widgets::WidgetProps;
@@ -83,7 +83,7 @@ fn values() -> ValuesByPath {
     ValuesByPath::from([(NodePath::new(PATH), "A".to_string())])
 }
 
-fn through_widget((widget, choices): (AnyWidget, Option<Vec<Choice>>)) -> Element {
+fn through_widget((widget, choices): (AnyWidget, Option<Choices>)) -> Element {
     let mut props = WidgetProps::detached(
         ID,
         NodePath::new(PATH),
@@ -222,8 +222,11 @@ fn checkbox_and_textarea_extend_their_own_elements() {
 
 // ── The choosers ─────────────────────────────────────────────────────────
 
-fn states() -> Vec<Choice> {
-    vec![Choice::new("NY", "New York"), Choice::new("OH", "Ohio")]
+fn states() -> Choices {
+    Choices::new(vec![
+        Choice::new("NY", "New York"),
+        Choice::new("OH", "Ohio"),
+    ])
 }
 
 /// The field's choices reach the widget through `WidgetProps`, and win over

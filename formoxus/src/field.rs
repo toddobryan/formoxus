@@ -3,11 +3,10 @@ use std::fmt::Debug;
 use facet::{Facet, Partial, Peek};
 use formoxus_spec::FieldType;
 
-use crate::{
-    error::ValidationMessage, field_attrs::FieldAttrs, fields::Choice, widgets::AnyWidget,
-};
+use crate::fields::Choices;
+use crate::{error::ValidationMessage, field_attrs::FieldAttrs, widgets::AnyWidget};
 
-/// The token [`Field::choices`] takes, which only formoxus can build: outside
+/// The token [`Field::choices_option`] takes, which only formoxus can build: outside
 /// the crate that method can be neither called nor overridden, so only the
 /// blanket impl for a [`ChoiceField`](crate::fields::ChoiceField) (and
 /// [`Newtype`](crate::fields::Newtype), passing it through) ever says a field
@@ -140,7 +139,7 @@ pub trait Field: Clone + Debug + PartialEq + 'static {
     /// `ChoiceField`'s blanket impl and `Newtype` answer anything but `None`.
     #[doc(hidden)]
     #[allow(private_interfaces)]
-    fn choices(&self, _: Sealed) -> Option<Vec<Choice>> {
+    fn choices_option(&self, _: Sealed) -> Option<Choices> {
         None
     }
 

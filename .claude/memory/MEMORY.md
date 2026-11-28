@@ -3,7 +3,7 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here** — this file is truncated past ~24KB.
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — **2026-11-27**: box 5 nearly done; AN-AR decided (sets, tuples); 5.7.1 built by Claude, UNCOMMITTED, awaiting Todd review
+- [**START HERE: next session**](next_session.md) — **2026-11-27**: box 5 nearly done; AN-AR decided (sets, tuples); 5.7.3 done (AV, AW built); next Claude 5.7.4 tests
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
 - [Straight double quotes](feedback_straight_quotes.md) — emitted text quotes values as `Remove "x"`, never curly or single; HTML tests see `&#34;`
@@ -23,7 +23,7 @@
 
 ## Plan
 - [MVP scope](mvp_scope.md) — road to publish, 2026-11-24: custom fields (#28) → grammar docs (A1) → re-export audit → doc pass (A2) → `wasm-opt`; #26 after publishing
-- [Pre-publish checklist](pre_publish_checklist.md) — RAISE WHEN PUBLISHING COMES UP: wasm-opt, the doc pass, facet version, macro-side `regress`, the public-API + import-ergonomics pass, a dead-link scan of the built docs, logging dropped upload errors, consistent `use` style
+- [Pre-publish checklist](pre_publish_checklist.md) — RAISE WHEN PUBLISHING COMES UP: wasm-opt, the doc pass, facet version, macro-side `regress`, the public-API + import-ergonomics pass, a dead-link scan of the built docs, logging dropped upload errors and duplicate choice labels, consistent `use` style
 - [Parked: validate_values](parked_validate_values.md) — Todd wants these back: `validate_values`, `collect_values`→`ValuesByPath`, typed path keys (BREAKING, so pre-publish)
 - [Formoxus feature parity](formoxus_feature_parity.md) — vs Django + leptos_form; **#6 DONE 2026-10-01: `required: true` on a non-optional bool = must be ticked**
 - [Lint config](lint_config.md) — RAISE PERIODICALLY: why `unused_qualifications` is off (rsx! false positives), how to sweep; run `just clippy-web` now and then (not in ci)

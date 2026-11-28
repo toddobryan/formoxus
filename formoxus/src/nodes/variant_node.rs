@@ -4,7 +4,7 @@ use crate::bound_field::BoundField;
 use crate::build::{FormMode, Walk, variant_nodes};
 use crate::error::{FormAccessError, ValidationMessage};
 use crate::field_attrs::FieldAttrs;
-use crate::fields::Choice;
+use crate::fields::{Choice, Choices};
 use crate::label_case::{LabelCase, ToCase};
 use crate::nodes::{Drafts, Edit, Node, SpecsByPath, default_label, no_such_path};
 use crate::nodes::{NodeContext, RawValue, Shown};
@@ -128,6 +128,7 @@ impl VariantNode {
             // payload, but its variant's fields are not.
             /* optional */
             false,
+            &mut ErrorsByPath::default(),
         );
         Ok(())
     }
@@ -506,15 +507,10 @@ impl Node for VariantNode {
         Ok(partial)
     }
 
-    fn choices(&self, case: LabelCase) -> Option<Vec<Choice>> {
-        Some(
-            self.variants()
-                .iter()
-                .map(|v| Choice {
-                    key: v.to_string(),
-                    display: v.to_case(case),
-                })
-                .collect(),
-        )
+    fn choices(&self, case: LabelCase) -> Option<Choices> {
+        Some(Choices::new(self.variants().iter().map(|v| Choice {
+            key: v.to_string(),
+            display: v.to_case(case),
+        })))
     }
 }

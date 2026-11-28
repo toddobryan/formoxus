@@ -120,6 +120,13 @@ mod wire;
 /// if the format changes.
 pub const FORM_ID: &str = "[A-Za-z][A-Za-z0-9]{7}";
 
+/// What a choice field says for a key its list does not offer (decision
+/// AW.2), from the page or forged. One copy, so the tests that pin it change
+/// together.
+pub const NOT_A_CHOICE: &str = "The choice you selected is not one of the allowed choices. It \
+                                may have been deleted after your page showed it, but before \
+                                you submitted.";
+
 /// What a server handler sees of `model`: its wire form, accepted afresh by
 /// an empty form, as `Submission::accept` does on every request.
 ///

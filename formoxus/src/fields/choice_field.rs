@@ -1,5 +1,5 @@
 //! Fields whose value is one of a list (`CUSTOM_FIELDS_PLAN.md` decisions AS,
-//! AT and AU).
+//! AT, AU and AV).
 //!
 //! A choice owns its text, as Django's `TypedChoiceField` does: each option
 //! is a [`Choice`], a key the widget submits and the text the user reads. A
@@ -22,7 +22,12 @@
 //! after loading the list and the submit server function after loading its
 //! own copy. Only values cross the wire.
 
+use std::collections::HashSet;
 use std::fmt::Debug;
+use std::marker::PhantomData;
+use std::ops::Deref;
+use std::slice::Iter;
+use std::sync::Arc;
 
 use facet::{Facet, Peek};
 use formoxus_spec::FieldType;
@@ -31,6 +36,83 @@ use crate::error::ValidationMessage;
 use crate::field::{Field, Sealed, parse_scalar};
 use crate::field_kind::field_type_of;
 use crate::widgets::{AnyWidget, Select};
+
+/// The list a [`ChoiceField`] offers: [`Choice`]s, in the order the widget
+/// shows them.
+///
+/// **Cloning one shares the list rather than copying it.** A field is cloned
+/// for every node it builds, so a list of 500 questions behind
+/// `questions[]` would otherwise be copied once per item, and once more on
+/// every render. Holding a `Choices` is what makes the `Clone` a dev's
+/// [`ChoiceField`] derives cheap, whatever else the type holds.
+///
+/// It reads as a slice of [`Choice`]s: `choices.len()`, `choices.iter()`,
+/// and `for choice in &choices`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choices(Arc<[Choice]>);
+
+impl Choices {
+    /// The list, checked once, here, where the dev built it.
+    ///
+    /// Two choices may have the same label. On a list loaded at run time
+    /// that is usually the data (two units each with a "Review" question),
+    /// so it is not refused, but the user cannot tell the two apart: build
+    /// labels that differ, such as "Review (Unit 2)", when the data might
+    /// not.
+    ///
+    /// # Panics
+    ///
+    /// If a key is `""`, which formoxus reads as no answer at all, so the
+    /// choice could never be chosen (the "no answer" option belongs to the
+    /// widget, which offers one where the field is an `Option`); or if two
+    /// choices have the same key, so the second could never be chosen.
+    pub fn new(choices: impl IntoIterator<Item = impl Into<Choice>>) -> Self {
+        let choices: Vec<Choice> = choices.into_iter().map(Into::into).collect();
+        {
+            let mut keys = HashSet::new();
+            for choice in &choices {
+                assert!(
+                    !choice.key.is_empty(),
+                    "the choice labelled \"{}\" has the key \"\", which formoxus reads as \
+                     no answer at all",
+                    choice.display
+                );
+                assert!(
+                    keys.insert(choice.key.as_str()),
+                    "two choices have the key \"{}\", so the second could never be chosen",
+                    choice.key
+                );
+            }
+            // TODO: log a warning if the displays aren't unique,
+            //       since the user can't tell them apart
+        }
+        Self(Arc::from(choices))
+    }
+
+    /// Whether one of the choices submits `key`: the membership test, for
+    /// a key from the page and for a value's key from the model alike.
+    pub(crate) fn has_key(&self, key: &str) -> bool {
+        self.iter().any(|choice| choice.key == key)
+    }
+}
+
+impl Deref for Choices {
+    type Target = [Choice];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<'a> IntoIterator for &'a Choices {
+    type Item = &'a Choice;
+
+    type IntoIter = Iter<'a, Choice>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
 
 /// One option of a list: the key it submits, and the text the user reads.
 ///
@@ -107,12 +189,12 @@ impl From<String> for Choice {
 /// ```ignore
 /// #[derive(Clone, Debug, PartialEq)]
 /// struct QuestionChoice {
-///     choices: Vec<Choice>,
+///     choices: Choices,
 /// }
 ///
 /// impl ChoiceField for QuestionChoice {
 ///     type Value = Ref<Question>;
-///     fn options(&self) -> &[Choice] {
+///     fn choices(&self) -> &Choices {
 ///         &self.choices
 ///     }
 ///     fn coerce(&self, key: &str) -> Result<Ref<Question>, ValidationMessage> {
@@ -123,21 +205,28 @@ impl From<String> for Choice {
 ///     }
 /// }
 ///
-/// fn assignment_form(questions: Vec<Choice>) -> FormSpec<Assignment> {
-///     form! { Assignment { questions[] => { field: QuestionChoice { choices: questions } } } }
+/// fn assignment_form(questions: &[(String, String)]) -> FormSpec<Assignment> {
+///     let choices = Choices::new(questions.iter().map(|(id, text)| Choice::new(id, text)));
+///     form! { Assignment { questions[] => { field: QuestionChoice { choices } } } }
 /// }
 /// ```
 ///
+/// The field is cloned for every item of `questions`, which is why it holds
+/// a [`Choices`] rather than a `Vec`: a clone of one shares the list.
+///
 /// What the blanket impl does, so no implementation can get it wrong:
 ///
-/// 1. **Membership first.** A key that is not one of [`options`](Self::options)
-///    is refused with "not one of the available choices", and
-///    [`coerce`](Self::coerce) never sees it. So `coerce` only ever reads a
-///    key the form itself offered: a forged key never reaches it.
+/// 1. **Membership first.** A key that is not one of [`choices`](Self::choices)
+///    is refused, and [`coerce`](Self::coerce) never sees it. So `coerce`
+///    only ever reads a key the form itself offered: a forged key never
+///    reaches it. The refusal says the choice may have been deleted after
+///    the page showed it, which is the honest case: the page offered it,
+///    and the server's own list no longer does.
 /// 2. **A value is written as its [`key`](Self::key),** so a form filled
-///    from an existing model shows that value's option as chosen, and a
-///    value whose key is no longer offered is refused when the form is
-///    checked.
+///    from an existing model shows that value's option as chosen. A saved
+///    value whose key is no longer offered is dropped when the form is
+///    built, so the field shows nothing chosen, with a message saying why;
+///    a set drops such items and says so once, on the set.
 /// 3. **A `select` renders it** unless the path names another widget that
 ///    takes choices (`radio_group`).
 ///
@@ -159,11 +248,11 @@ pub trait ChoiceField: Clone + Debug + PartialEq + 'static {
     /// key is a number or a bool and widgets should be judged by that.
     const KIND: FieldType = FieldType::Text;
 
-    /// The options, in the order the widget shows them.
-    fn options(&self) -> &[Choice];
+    /// The choices, in the order the widget shows them.
+    fn choices(&self) -> &Choices;
 
     /// The value a key stands for. Only ever called with one of
-    /// [`options`](Self::options)' keys.
+    /// [`choices`](Self::choices)' keys.
     ///
     /// # Errors
     ///
@@ -175,12 +264,42 @@ pub trait ChoiceField: Clone + Debug + PartialEq + 'static {
     fn key(&self, value: &Self::Value) -> String;
 }
 
+/// The refusal of a key the list does not offer (decision AW.2): reached when
+/// the page offered a choice that was deleted before the server checked it,
+/// or when a key was forged, which needs no better message.
 fn not_a_choice() -> ValidationMessage {
-    ValidationMessage("not one of the available choices".to_string())
+    ValidationMessage(
+        "The choice you selected is not one of the allowed choices. It may have been deleted \
+         after your page showed it, but before you submitted."
+            .to_string(),
+    )
 }
 
-fn is_offered<C: ChoiceField>(field: &C, key: &str) -> bool {
-    field.options().iter().any(|choice| choice.key == key)
+/// The notice on a field whose saved value the list no longer offers, when
+/// a form is built from a model (decision AW.1): the value is dropped, so the
+/// field shows nothing chosen, and this says why. It has no key to name:
+/// the user never saw the key, and its label went with the list.
+pub(crate) fn saved_choice_gone() -> ValidationMessage {
+    ValidationMessage("The choice saved here is no longer available. Choose another.".to_string())
+}
+
+/// The notice on a set that lost `dropped` saved items for the same reason,
+/// when a form is built from a model (decision AW.1). On the set as a whole,
+/// since the items it was about are gone.
+pub(crate) fn saved_choices_gone(dropped: usize) -> ValidationMessage {
+    debug_assert!(
+        dropped > 0,
+        "a set that dropped no items has nothing to say"
+    );
+    ValidationMessage(if dropped == 1 {
+        "One of your saved choices is no longer available. It has been removed from the set."
+            .to_string()
+    } else {
+        format!(
+            "{dropped} of your saved choices are no longer available. They have been removed \
+             from the set."
+        )
+    })
 }
 
 /// Every [`ChoiceField`] is a [`Field`], written once here: see the trait's
@@ -198,7 +317,7 @@ impl<C: ChoiceField> Field for C {
     const HAS_CHOICES: bool = true;
 
     fn parse(&self, raw: &str) -> Result<Self::Value, ValidationMessage> {
-        if is_offered(self, raw) {
+        if self.choices().has_key(raw) {
             self.coerce(raw)
         } else {
             Err(not_a_choice())
@@ -214,7 +333,7 @@ impl<C: ChoiceField> Field for C {
     /// changed while the form was open, can still hold a value the list does
     /// not.
     fn check(&self, value: &Self::Value) -> Vec<ValidationMessage> {
-        if is_offered(self, &self.key(value)) {
+        if self.choices().has_key(&self.key(value)) {
             Vec::new()
         } else {
             vec![not_a_choice()]
@@ -226,8 +345,8 @@ impl<C: ChoiceField> Field for C {
     }
 
     #[allow(private_interfaces)]
-    fn choices(&self, _: Sealed) -> Option<Vec<Choice>> {
-        Some(self.options().to_vec())
+    fn choices_option(&self, _: Sealed) -> Option<Choices> {
+        Some(self.choices().clone())
     }
 }
 
@@ -240,7 +359,7 @@ impl<C: ChoiceField> Field for C {
 /// A hand-written key could say `"True"` for a `bool` and never match.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScalarChoices<T> {
-    options: Vec<Choice>,
+    choices: Choices,
     value: std::marker::PhantomData<fn() -> T>,
 }
 
@@ -250,25 +369,18 @@ where
 {
     /// # Panics
     ///
-    /// If a value is written as `""`, which formoxus reads as no answer at
-    /// all. The "no value" entry belongs to the widget, not to the list.
+    /// As [`Choices::new`] does: if a value is written as `""`, which
+    /// formoxus reads as no answer at all (the "no answer" entry belongs to
+    /// the widget, not to the list), or if two values are written the same.
     pub fn new(choices: impl IntoIterator<Item = impl IntoChoice<T>>) -> Self {
-        let options: Vec<Choice> = choices
+        let choices: Vec<Choice> = choices
             .into_iter()
             .map(IntoChoice::into_choice)
             .map(|(value, label)| Choice::new(Peek::new(&value).to_string(), label))
             .collect();
-        for choice in &options {
-            assert!(
-                !choice.key.is_empty(),
-                "the choice labelled {:?} has a value that is written as \"\", which formoxus \
-                 reads as no answer at all",
-                choice.display
-            );
-        }
         Self {
-            options,
-            value: std::marker::PhantomData,
+            choices: Choices::new(choices),
+            value: PhantomData,
         }
     }
 }
@@ -281,8 +393,8 @@ where
 
     const KIND: FieldType = field_type_of(T::SHAPE);
 
-    fn options(&self) -> &[Choice] {
-        &self.options
+    fn choices(&self) -> &Choices {
+        &self.choices
     }
 
     fn coerce(&self, key: &str) -> Result<T, ValidationMessage> {
@@ -361,7 +473,7 @@ mod tests {
     #[gtest]
     fn the_widget_gets_each_value_as_the_key_it_submits() {
         expect_that!(
-            sizes().options(),
+            sizes().choices(),
             elements_are![
                 eq(&Choice::new("1", "Small")),
                 eq(&Choice::new("2", "Medium")),
@@ -376,7 +488,7 @@ mod tests {
     #[gtest]
     fn every_submitted_key_parses_back_to_its_value() {
         let answers = ScalarChoices::new([(true, "Yes"), (false, "No")]);
-        for (choice, value) in answers.options().iter().zip([true, false]) {
+        for (choice, value) in answers.choices().iter().zip([true, false]) {
             expect_that!(Field::parse(&answers, &choice.key), ok(eq(&value)));
         }
     }
@@ -422,7 +534,10 @@ mod tests {
     #[gtest]
     fn a_choice_field_says_it_has_choices_and_hands_them_over() {
         expect_that!(<ScalarChoices<u8> as Field>::HAS_CHOICES, eq(true));
-        expect_that!(Field::choices(&sizes(), Sealed::new()), some(len(eq(3))));
+        expect_that!(
+            Field::choices_option(&sizes(), Sealed::new()),
+            some(len(eq(3)))
+        );
         expect_that!(<ScalarChoices<u8> as Field>::KIND, eq(FieldType::Int));
     }
 }

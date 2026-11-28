@@ -8,7 +8,7 @@ use crate::error::ValidationMessage;
 use crate::field::Field;
 use crate::field::Sealed;
 use crate::field_attrs::FieldAttrs;
-use crate::fields::Choice;
+use crate::fields::Choices;
 use crate::widgets::AnyWidget;
 
 /// The [`Field`] for a newtype: `T`, a struct with one field, read and
@@ -194,8 +194,8 @@ where
     }
 
     #[allow(private_interfaces)]
-    fn choices(&self, sealed: Sealed) -> Option<Vec<Choice>> {
-        self.field.choices(sealed)
+    fn choices_option(&self, sealed: Sealed) -> Option<Choices> {
+        self.field.choices_option(sealed).clone()
     }
 
     fn trims(&self, password: bool) -> bool {

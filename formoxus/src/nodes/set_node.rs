@@ -24,7 +24,7 @@ use formoxus_spec::FixedKey;
 use unicase::{Ascii, UniCase};
 
 use crate::bound_field::{BoundField, Set};
-use crate::fields::Choice;
+use crate::fields::Choices;
 use crate::widgets::item_buttons::Editing;
 use crate::{
     build::retain_first,
@@ -1122,7 +1122,7 @@ impl Node for SetNode {
         }
     }
 
-    fn choices(&self, case: LabelCase) -> Option<Vec<Choice>> {
+    fn choices(&self, case: LabelCase) -> Option<Choices> {
         self.draft.choices(case)
     }
 }
