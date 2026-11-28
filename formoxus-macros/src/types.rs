@@ -9,8 +9,15 @@
 //! include krate::List;            // any number, each another crate's `pub` list
 //! T => newtype V,                 // T read and written through the list's field for V
 //! T => field F,                   // T through F, built with `F::default()`
+//! T => field F, widget W,         // and rendered with W, built with `W::default()`
 //! replace krate::T => field F,    // an included entry, superseded (AF)
 //! ```
+//!
+//! `, widget W` may follow either kind of entry, `replace` included (box 6,
+//! decision AX). `W` is spelled as `form!`'s `widget:` spells it, a
+//! lowercase built-in name or a path to a widget type, and parsed by the same
+//! parser; unlike `widget:` it takes no props (AX.2). A `replace` line is the
+//! whole entry, so one without `, widget` leaves the type with none (AY).
 //!
 //! What it writes: the struct; one `FieldFor` impl per entry, per built-in and
 //! for `Option<T>`; `registry()`, `overrides()` and `install()`; and, for a
@@ -26,13 +33,15 @@
 //! `macro_rules!` it would name formoxus (the probe hit that).
 
 use proc_macro2::{Span, TokenStream};
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, quote_spanned};
 use syn::parse::{Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::{
     Attribute, GenericArgument, Ident, LitStr, Path, PathArguments, Token, Type, TypePath,
     Visibility, braced, bracketed, parenthesized,
 };
+
+use crate::form::widget::{WidgetKind, WidgetRef, takes_choices};
 
 /// The built-in types, each with its field. Every list gets a `FieldFor`
 /// impl for each, and no list can replace one (decision AF).
@@ -163,6 +172,57 @@ struct Entry {
     replace: bool,
     ty: Type,
     how: How,
+    /// `, widget W`, if written: the type's widget in every form that reads
+    /// this list, unless a path names its own (decision AX).
+    widget: Option<WidgetRef>,
+}
+
+/// `, widget W` after an entry's field part, if that is what comes next.
+///
+/// `widget` is a keyword here only when it is followed by neither `=>` nor
+/// `::`, the way `replace` is a keyword only when `=>` does not follow it:
+/// `, widget => …` would be an entry for a type named `widget`, and `,
+/// widget::Thing => …` one for a type in a module of that name. The cost is
+/// that a widget path written with a leading `::` (`widget ::krate::W`) is
+/// read as the second; written without one, it is not.
+fn parse_widget(input: ParseStream<'_>) -> syn::Result<Option<WidgetRef>> {
+    let fork = input.fork();
+    let is_widget = fork.parse::<Token![,]>().is_ok()
+        && fork.parse::<Ident>().is_ok_and(|i| i == "widget")
+        && !fork.peek(Token![=>])
+        && !fork.peek(Token![::]);
+    if !is_widget {
+        return Ok(None);
+    }
+    input.parse::<Token![,]>()?;
+    input.parse::<Ident>()?;
+    let widget: WidgetRef = input.parse()?;
+    if let Some(first) = widget.props.first() {
+        return Err(syn::Error::new_spanned(
+            &first.member,
+            format!(
+                "a `types!` entry names a widget type and takes no props, since every form \
+                 builds it with `Default`. For a `{0}` set up differently, declare a widget \
+                 type of your own whose `Default` is that, and name it here",
+                widget.written()
+            ),
+        ));
+    }
+    if let WidgetKind::Named {
+        name,
+        widget: built_in,
+    } = &widget.kind
+        && built_in.renders_a_set()
+    {
+        return Err(syn::Error::new(
+            name.span(),
+            format!(
+                "`{name}` renders a whole set, and a `types!` entry's widget renders one \
+                 value of the type. Name `{name}` on the set's path in `form!` instead"
+            ),
+        ));
+    }
+    Ok(Some(widget))
 }
 
 impl Parse for Entry {
@@ -176,7 +236,13 @@ impl Parse for Entry {
         let ty: Type = input.parse()?;
         input.parse::<Token![=>]>()?;
         let how = How::parse_after_arrow(input)?;
-        Ok(Entry { replace, ty, how })
+        let widget = parse_widget(input)?;
+        Ok(Entry {
+            replace,
+            ty,
+            how,
+            widget,
+        })
     }
 }
 
@@ -430,6 +496,58 @@ impl Input {
             });
         }
 
+        // AM: each widget can render its entry's field, judged by the
+        // field the list gives the type (for a `newtype` entry, the inner
+        // field's `KIND`), so it fires under `cargo check`. On a `replace`
+        // line it is also AB.8's widget check: the kind check above keeps the
+        // replacement's `KIND` the included field's, so one check covers both.
+        let mut widget_checks = Vec::new();
+        let mut widget_registrations = Vec::new();
+        let mut widget_overrides = Vec::new();
+        for entry in entries {
+            let Some(widget) = &entry.widget else {
+                continue;
+            };
+            let ty = &entry.ty;
+            let w = widget.type_tokens();
+            let written = widget.written();
+            let type_name = quote!(#ty).to_string().replace(' ', "");
+            // The choices half only where it can be the answer, as in
+            // `form!`'s `named_field_checks`.
+            let no_choices = match &widget.kind {
+                WidgetKind::Named { widget, .. } if takes_choices(*widget) => {
+                    format!(", and it offers no choices for `{written}` to take")
+                }
+                WidgetKind::Named { .. } => String::new(),
+                WidgetKind::Path(_) => {
+                    ", and it offers no choices for one that takes them".to_string()
+                }
+            };
+            let message = format!(
+                "`{type_name}`'s widget, `{written}`, cannot render its field: the field's \
+                 `KIND` is not one `{written}` accepts{no_choices}. Name a widget that renders \
+                 what the field reads, or give `{type_name}` a field that reads what \
+                 `{written}` renders"
+            );
+            let entry_field = quote!(<#name as #field_for<#ty>>::Field);
+            widget_checks.push(quote_spanned! { widget.name_span()=>
+                #[allow(clippy::assertions_on_constants)]
+                const _: () = ::core::assert!(
+                    <#w as ::formoxus::widgets::LeafWidget>::ACCEPTS
+                        .contains(<#entry_field as #field>::KIND)
+                        || (<#w as ::formoxus::widgets::LeafWidget>::TAKES_CHOICES
+                            && <#entry_field as #field>::HAS_CHOICES),
+                    #message
+                );
+            });
+            let expr = widget.expr();
+            let registration = quote!(.widget_for::<#ty>(#expr));
+            if entry.replace {
+                widget_overrides.push(registration.clone());
+            }
+            widget_registrations.push(registration);
+        }
+
         // AB.4.4: a type an included list has needs `replace`, not a second
         // entry. Caught here when the entry spells the crate path; an
         // imported name slips through to rustc's E0119.
@@ -539,6 +657,8 @@ impl Input {
 
             #(#kind_checks)*
 
+            #(#widget_checks)*
+
             impl ::formoxus::type_registry::TypeKinds for #name {
                 const KINDS: &'static [(
                     &'static ::formoxus::facet::Shape,
@@ -553,7 +673,9 @@ impl Input {
                 #[must_use]
                 pub fn registry() -> &'static #registry {
                     static REGISTRY: ::std::sync::LazyLock<#registry> =
-                        ::std::sync::LazyLock::new(|| #registry::new() #(#registrations)*);
+                        ::std::sync::LazyLock::new(|| {
+                            #registry::new() #(#registrations)* #(#widget_registrations)*
+                        });
                     &REGISTRY
                 }
 
@@ -561,7 +683,7 @@ impl Input {
                 /// `install` installs (decision AF).
                 #[must_use]
                 pub fn overrides() -> #registry {
-                    #registry::new() #(#overrides)*
+                    #registry::new() #(#overrides)* #(#widget_overrides)*
                 }
 
                 /// Installs [`overrides`](Self::overrides) for the process.
@@ -612,5 +734,58 @@ impl Input {
                 };
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use googletest::prelude::*;
+
+    fn entries(tokens: TokenStream) -> Vec<Entry> {
+        Punctuated::<Entry, Token![,]>::parse_terminated
+            .parse2(tokens)
+            .expect("parses")
+            .into_iter()
+            .collect()
+    }
+
+    #[gtest]
+    fn a_widget_clause_belongs_to_the_entry_before_it() {
+        let parsed = entries(quote! {
+            Note => newtype String, widget textarea,
+            Topic => field TopicField,
+        });
+        expect_that!(parsed.len(), eq(2));
+        expect_that!(
+            parsed[0].widget.as_ref().map(WidgetRef::written),
+            some(eq("textarea"))
+        );
+        expect_that!(parsed[1].widget.is_none(), eq(true));
+    }
+
+    /// `widget` followed by `=>` or `::` starts the next entry: a type named
+    /// `widget`, or one in a module of that name.
+    #[gtest]
+    fn widget_before_an_arrow_or_a_path_is_the_next_entrys_type() {
+        let parsed = entries(quote! {
+            Note => newtype String,
+            widget::Thing => field ThingField,
+            Topic => field TopicField,
+            widget => field OddField,
+        });
+        expect_that!(parsed.len(), eq(4));
+        expect_that!(parsed.iter().all(|e| e.widget.is_none()), eq(true));
+    }
+
+    #[gtest]
+    fn a_path_widget_is_taken_as_written() {
+        let parsed = entries(quote! {
+            Note => newtype String, widget ui::NoteWidget,
+        });
+        expect_that!(
+            parsed[0].widget.as_ref().map(WidgetRef::written),
+            some(eq("NoteWidget"))
+        );
     }
 }

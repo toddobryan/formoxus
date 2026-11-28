@@ -198,7 +198,7 @@ pub(crate) fn kinds() -> TokenStream2 {
 /// do. `W::TAKES_CHOICES` is the rule rustc checks; this is only wording, so
 /// it lives with the other messages. Every widget listed, so a new one has to
 /// say.
-fn takes_choices(widget_name: WidgetName) -> bool {
+pub(crate) fn takes_choices(widget_name: WidgetName) -> bool {
     match widget_name {
         WidgetName::Select
         | WidgetName::RadioGroup

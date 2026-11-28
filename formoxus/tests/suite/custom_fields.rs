@@ -54,10 +54,10 @@ use std::sync::{Arc, Mutex};
 formoxus::types! {
     struct CustomTypes;
     TimeLimit => field TimeLimitField,
-    Topic => field TopicField,
-    Note => newtype String,
+    Topic => field TopicField, widget textarea,
+    Note => newtype String, widget NoteWidget,
     Remark => newtype String,
-    Secret => newtype String,
+    Secret => newtype String, widget password,
     Ref<Question> => field RefField<Question>,
 }
 use CustomTypes as FormoxusTypes;
@@ -1061,10 +1061,6 @@ struct Note(String);
 /// Stands in for apcsp's `MarkdownWidget`, which lives in a crate (`ui`)
 /// the model's crate cannot depend on.
 #[derive(Clone, Debug, Default, PartialEq)]
-#[expect(
-    dead_code,
-    reason = "registered again in box 6, as a widget entry in `types!` (decision AH)"
-)]
 struct NoteWidget;
 
 impl Widget for NoteWidget {

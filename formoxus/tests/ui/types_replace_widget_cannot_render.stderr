@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `formoxus_fixture_lib::Stamp`'s widget, `checkbox`, cannot render its field: the field's `KIND` is not one `checkbox` accepts. Name a widget that renders what the field reads, or give `formoxus_fixture_lib::Stamp` a field that reads what `checkbox` renders
+ --> tests/ui/types_replace_widget_cannot_render.rs:7:67
+  |
+7 |     replace formoxus_fixture_lib::Stamp => newtype String, widget checkbox,
+  |                                                                   ^^^^^^^^ evaluation of `_` failed here

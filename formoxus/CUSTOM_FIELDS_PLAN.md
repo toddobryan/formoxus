@@ -1594,7 +1594,17 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
       `widget` slot, but no form reads it, and `types!` cannot write one.
       The 8 tests of `custom_fields.rs` section 3 are ignored (AH).
 
-  - [ ] **6.1** (Todd) **`types!` takes `, widget W` (AX).**
+  - [x] **6.1** (Claude, at Todd's request: the macros are Claude's)
+    **`types!` takes `, widget W` (AX).** **DONE 2026-11-28.** As written
+    below, plus a refusal of a set widget by name (`checkbox_multiple`
+    renders a set, not one value). `form!`'s `widget` module is
+    `pub(crate)` so `types.rs` reuses `WidgetRef` and `takes_choices`.
+    Three inline parse tests in `types.rs` pin the `, widget` vs `widget::…`
+    reading. Five goldens (`types_widget_*`,
+    `types_replace_widget_cannot_render`), which take 6.5.3's first four.
+    `CustomTypes` in the suite has its three widget entries (6.5.1's first
+    half); the 8 tests stay ignored until 6.3. **Not yet: a `pub` list's
+    replay drops its widgets** (6.2.1), and no form reads them (6.3).
 
     1. Parse it after `How`: an optional `, widget W`, where `W` is parsed
        by `form!`'s `WidgetKind` (`formoxus-macros/src/form/widget.rs`), so

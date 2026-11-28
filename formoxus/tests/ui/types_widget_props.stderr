@@ -1,0 +1,5 @@
+error: a `types!` entry names a widget type and takes no props, since every form builds it with `Default`. For a `textarea` set up differently, declare a widget type of your own whose `Default` is that, and name it here
+  --> tests/ui/types_widget_props.rs:11:47
+   |
+11 |     Note => newtype String, widget textarea { rows: 5 },
+   |                                               ^^^^

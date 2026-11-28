@@ -8,7 +8,7 @@ mod classes;
 mod field;
 mod spec_path;
 mod suggest;
-mod widget;
+pub(crate) mod widget;
 
 pub(crate) use button::ButtonInfo;
 pub(crate) use classes::ClassEntry;

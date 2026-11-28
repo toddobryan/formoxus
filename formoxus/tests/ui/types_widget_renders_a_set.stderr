@@ -1,0 +1,5 @@
+error: `checkbox_multiple` renders a whole set, and a `types!` entry's widget renders one value of the type. Name `checkbox_multiple` on the set's path in `form!` instead
+  --> tests/ui/types_widget_renders_a_set.rs:11:36
+   |
+11 |     Note => newtype String, widget checkbox_multiple,
+   |                                    ^^^^^^^^^^^^^^^^^
