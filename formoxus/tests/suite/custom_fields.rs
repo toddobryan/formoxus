@@ -1554,6 +1554,36 @@ fn a_choice_field_of_the_devs_own_is_a_select() {
     );
 }
 
+/// A widget that takes choices is let through beside `field:` by the field's
+/// own choices (`Field::HAS_CHOICES`, decision AU.2), though `form!` sees no
+/// `choices:` key: a `radio_group` over a `Ref<Question>`, whose `KIND` is
+/// text, which a `radio_group` does not accept on its own.
+#[gtest]
+fn a_choice_field_of_the_devs_own_takes_a_radio_group() {
+    #[component]
+    fn App() -> Element {
+        let form = use_form(|| {
+            let choices = Choices::new(COURSE.iter().map(|q| Choice::new(q.id, q.text)));
+            form_for(
+                &assignment(&["question:q2"]),
+                form! {
+                    Assignment {
+                        questions[] => { field: QuestionChoice { choices }, widget: radio_group },
+                    }
+                },
+            )
+        });
+        form.render(using_fns! {})
+    }
+    let html = render_to_html(App);
+    expect_that!(html.matches(r#"type="radio""#).count(), eq(COURSE.len()));
+    expect_that!(
+        html,
+        contains_substring(r#"value="question:q2" checked=true"#)
+    );
+    expect_that!(html.matches("checked=true").count(), eq(1));
+}
+
 /// On the server, from values that never went through the page: a question
 /// from another course is refused on its own item, and only there.
 #[gtest]

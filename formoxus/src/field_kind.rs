@@ -822,7 +822,10 @@ pub(crate) const fn field_type_of(shape: &Shape) -> FieldType {
         Kind::Int => FieldType::Int,
         Kind::Float => FieldType::Float,
         Kind::Bool => FieldType::Bool,
-        _ => panic!("a choice field's value must be text, a number, or a bool"),
+        _ => panic!(
+            "`choices:` is for a built-in type, text, a number or a bool; to choose a value \
+             of a type of your own, implement `ChoiceField` and give it with `field:`"
+        ),
     }
 }
 

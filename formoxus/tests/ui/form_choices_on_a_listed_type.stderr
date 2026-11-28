@@ -1,0 +1,23 @@
+error[E0277]: `&str` is not a `Ref`, the type this path's `choices` choose among
+  --> tests/ui/form_choices_on_a_listed_type.rs:52:22
+   |
+52 |         Assignment { question => { widget: select, choices: QUESTIONS } }
+   |                      ^^^^^^^^ the `choices` for this path are not `Ref` values
+   |
+   = note: `choices:` is for a built-in type: a `String`, a `bool` or a number, each choice written as `(value, label)`. To choose a value of a type of your own, implement `formoxus::fields::ChoiceField` on a type holding the list, and give it with `field:` instead of `choices:`
+help: the trait `ChoiceValue<Ref>` is not implemented for `&str`
+      but trait `ChoiceValue<std::string::String>` is implemented for it
+  --> src/fields/choice_field.rs
+   |
+   | impl ChoiceValue<String> for &str {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `std::string::String`, found `Ref`
+   = note: required for `&(&str, &str)` to implement `IntoChoice<Ref>`
+note: required by a bound in `formoxus::field_kind::choice_field_for`
+  --> src/field_kind.rs
+   |
+   | pub fn choice_field_for<Reg, Model, TypeAtPath, Choice>(
+   |        ---------------- required by a bound in this function
+...
+   |     Choice: IntoChoice<ValueOf<Reg, TypeAtPath>>,
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `choice_field_for`

@@ -432,9 +432,12 @@ impl WidgetRef {
 
     /// Free `const _` assertions for a widget beside `field:`, with the caret
     /// on the widget's name: that its `ACCEPTS` holds the named field's
-    /// `KIND` (`kind`, a const expression), and that it can render the path's
-    /// `Option` if there is one. What [`checks`](Self::checks) asks of a field
-    /// formoxus picks, with the field's `KIND` in place of the path's type.
+    /// `KIND` (`kind`, a const expression), or that it takes choices and the
+    /// field offers them (`has_choices`, `Field::HAS_CHOICES`), and that it
+    /// can render the path's `Option` if there is one. What
+    /// [`checks`](Self::checks) asks of a field formoxus picks, with the
+    /// field's `KIND` in place of the path's type, and the field's own
+    /// choices in place of a `choices:` key, which `field:` refuses.
     ///
     /// Always a leaf widget: `FieldBody` refuses a set widget by name beside
     /// `field:`, and a dev's widget there goes through `with_widget`, whose
@@ -443,13 +446,23 @@ impl WidgetRef {
         &self,
         shape: &TokenStream2,
         kind: &TokenStream2,
+        has_choices: &TokenStream2,
     ) -> TokenStream2 {
         let ty = self.type_tokens();
         let span = self.name_span();
         let written = self.written();
+        // The choices half only where it can be the answer: a built-in that
+        // takes no choices could not be let through by any field's.
+        let no_choices = match &self.kind {
+            WidgetKind::Named { widget, .. } if takes_choices(*widget) => {
+                format!(", and it offers no choices for `{written}` to take")
+            }
+            WidgetKind::Named { .. } => String::new(),
+            WidgetKind::Path(_) => ", and it offers no choices for one that takes them".to_string(),
+        };
         let cannot_render = format!(
             "`{written}` cannot render the field `field:` names: its `KIND` is not one \
-             `{written}` accepts"
+             `{written}` accepts{no_choices}"
         );
         let optional_refusal = match &self.kind {
             WidgetKind::Named { widget, .. } => optional_refusal(*widget).to_string(),
@@ -458,7 +471,8 @@ impl WidgetRef {
         quote_spanned! { span=>
             #[allow(clippy::assertions_on_constants)]
             const _: () = ::core::assert!(
-                <#ty as ::formoxus::widgets::LeafWidget>::ACCEPTS.contains(#kind),
+                <#ty as ::formoxus::widgets::LeafWidget>::ACCEPTS.contains(#kind)
+                    || (<#ty as ::formoxus::widgets::LeafWidget>::TAKES_CHOICES && #has_choices),
                 #cannot_render
             );
             #[allow(clippy::assertions_on_constants)]

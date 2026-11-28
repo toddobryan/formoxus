@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `radio_group` cannot render the field `field:` names: its `KIND` is not one `radio_group` accepts, and it offers no choices for `radio_group` to take
+  --> tests/ui/form_field_without_choices_beside_a_chooser.rs:50:49
+   |
+50 |             span => { field: SpanField, widget: radio_group },
+   |                                                 ^^^^^^^^^^^ evaluation of `main::_` failed here

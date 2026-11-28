@@ -1437,7 +1437,22 @@ AW. **DECIDED 2026-11-27 (Todd): a saved value the list no longer offers
           `sets::an_item_that_is_no_longer_a_choice_shows_its_value` (no
           longer drawn). Each becomes a test of AW.1, not a deletion.
 
-    5. **(Claude) `form!`'s side.** **Trap: `form!` decides "this path has
+    5. **(Claude) `form!`'s side.** **DONE 2026-11-28; `just ci` green.**
+       `named_field_checks` lets a widget that takes choices through on
+       `<F as Field>::HAS_CHOICES` (suite:
+       `a_choice_field_of_the_devs_own_takes_a_radio_group`, proven by
+       breaking it; golden `form_field_without_choices_beside_a_chooser`,
+       whose clause appears only for a widget that takes choices).
+       `choices:` on a non-built-in type: rustc stops at the type error
+       before any `const _` runs, so the message is an
+       `on_unimplemented` on `ChoiceValue`, pointing at `field:` and
+       `ChoiceField` (golden `form_choices_on_a_listed_type`), and
+       `field_type_of`'s panic says the same. The `choices`-beside-`field:`
+       refusal now points at `ChoiceField`. Docs: `form!` has no key-by-key
+       grammar yet (A1, the doc pass), so AS.5's traps went into the
+       `ChoiceField` trait doc: load the list before building, `key:` to
+       rebuild, and a list loaded once goes stale.
+       **Trap: `form!` decides "this path has
        choices" from the `choices:` key itself,** so with
        `field: QuestionChoice { … }` it sees none, and a `widget:
        radio_group` on a listed `Ref<Question>` read as text would be refused

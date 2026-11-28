@@ -116,6 +116,14 @@ impl NamedField {
         let ty = &self.ty;
         quote_spanned! { self.ty.span()=> <#ty as ::formoxus::field::Field>::KIND }
     }
+
+    /// Whether the field offers its own choices (`Field::HAS_CHOICES`, true
+    /// for a `ChoiceField`), as a const expression: what lets a widget that
+    /// takes choices through whatever the field's `KIND` (decision AU.2).
+    fn has_choices(&self) -> TokenStream2 {
+        let ty = &self.ty;
+        quote_spanned! { self.ty.span()=> <#ty as ::formoxus::field::Field>::HAS_CHOICES }
+    }
 }
 
 /// `sort_by:`'s value: any expression of type `fn(&T, &T) -> Ordering`, and
@@ -581,6 +589,7 @@ impl FieldBody {
     /// else `type_checks` asks is about a key `named_field_refusals` refuses.
     fn named_field_checks(&self, named: &NamedField, shape: &TokenStream2) -> TokenStream2 {
         let kind = named.kind();
+        let has_choices = named.has_choices();
         let cast_lints = cast_lints();
         let mut checks = Vec::new();
         for (attr_id, parsed_attr) in &self.attrs.0 {
@@ -616,7 +625,7 @@ impl FieldBody {
             });
         }
         if let Some(widget) = &self.widget {
-            checks.push(widget.named_field_checks(shape, &kind));
+            checks.push(widget.named_field_checks(shape, &kind, &has_choices));
             checks.push(self.extends_checks(widget));
         }
         quote! { #(#checks)* }
@@ -1217,8 +1226,9 @@ impl FieldBody {
             return refuse(
                 key.span(),
                 "`choices` cannot be combined with `field:`: the named field decides which \
-                 values it takes, so give it the choices itself, or drop `field:` and formoxus \
-                 builds a `ChoiceField`"
+                 values it takes. To choose among a list with a field of your own, implement \
+                 `formoxus::fields::ChoiceField` on it, holding the list; for a built-in type, \
+                 drop `field:` and `choices` builds one"
                     .to_string(),
             );
         }

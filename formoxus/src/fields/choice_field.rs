@@ -240,6 +240,18 @@ impl From<String> for Choice {
 /// session and data: a list built from a client's `course_id` without
 /// checking that the user may use that course would widen the choices to
 /// another course's.
+///
+/// **The list must be loaded before the form is built.** `use_form`'s
+/// initializer runs once, so a form built before the list arrives keeps an
+/// empty list for good. Load it with `use_resource` (or `use_server_future`,
+/// which renders the options on the server), and render the component that
+/// calls `use_form` only once there is a value, giving it a `key:` so a
+/// different list (another course) builds the form again.
+///
+/// **A list loaded once can go stale.** If a choice is deleted after the page
+/// loaded the list, the page still offers it, and the server refuses it on
+/// submit with the message above. Picking it again is refused again: load
+/// the list afresh (restart the resource) to drop it from the page.
 pub trait ChoiceField: Clone + Debug + PartialEq + 'static {
     /// The type the model holds.
     type Value: Clone + Debug + PartialEq + for<'f> Facet<'f> + 'static;
@@ -414,6 +426,17 @@ where
 /// and has no conversion to a `u8` field. Here the only integer that converts
 /// to `u8` is `u8`, so rustc infers the literal as the field's type, and
 /// `(300, "Huge")` is its out-of-range error.
+///
+/// Its error is the one a dev sees for `choices:` on a type that is not
+/// built in (decision AT), so it says where such a type's choices go.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a `{T}`, the type this path's `choices` choose among",
+    label = "the `choices` for this path are not `{T}` values",
+    note = "`choices:` is for a built-in type: a `String`, a `bool` or a number, each choice \
+            written as `(value, label)`. To choose a value of a type of your own, implement \
+            `formoxus::fields::ChoiceField` on a type holding the list, and give it with \
+            `field:` instead of `choices:`"
+)]
 pub trait ChoiceValue<T> {
     fn into_value(self) -> T;
 }
