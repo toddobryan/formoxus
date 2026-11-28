@@ -263,8 +263,8 @@ AB. **DECIDED 2026-11-26 (Todd): one list of the app's types, known at
       built-ins must be listed by the macro itself: a blanket
       `impl<V: DefaultField> FieldFor<V> for AppTypes` beside the dev's
       entries is refused (E0119, "upstream crates may add a new impl of
-      `DefaultField` for `Markdown`"). Widget entries (box 6) are not
-      designed yet; see 11.
+      `DefaultField` for `Markdown`"). Widget entries are box 6's
+      decisions AX to BA.
    3. **`form!` finds its list by name (probed).** It writes a bare
       `FormoxusTypes`, which rustc resolves at the call site like code typed
       there, so a `use` points every form in a module at a list. The app
@@ -391,7 +391,7 @@ AB. **DECIDED 2026-11-26 (Todd): one list of the app's types, known at
           `$crate::Markdown` reads the same from two crates.
        2. `path!(…[= v])` with `FormoxusTypes` from scope.
        3. Widget entries, and how `replace` names a widget rather than a
-          field.
+          field: taken up 2026-11-28 as AX and AY.
        4. What `form!` says when no `FormoxusTypes` is in scope. rustc's own
           "cannot find type `FormoxusTypes`" is a poor message; `form!` may want
           a `types:` key for a form that names its list directly.
@@ -791,6 +791,102 @@ AW. **DECIDED 2026-11-27 (Todd): a saved value the list no longer offers
        initializer, and the `use_resource` that loaded the list has resolved
        and does not rerun. Restarting it and remounting the form would load
        a fresh list but throw away the user's other edits.
+
+**Box 6's decisions** (written 2026-11-28 by Claude, all four DECIDED by
+Todd the same day). AB.11.3 left widget entries undesigned; these settle
+them.
+
+AX. **DECIDED 2026-11-28 (Todd): a `types!` entry names its widget after
+    the field part, `, widget W`:**
+
+    ```rust
+    formoxus::types! {
+        pub struct AppTypes;
+        Markdown => newtype String, widget MarkdownWidget,
+        Secret => newtype String, widget password,
+        Topic => field TopicField, widget textarea,
+    }
+    ```
+
+    1. **`W` is `form!`'s `widget:` vocabulary:** a lowercase built-in name
+       (`textarea`, `password`), or a path to a widget type of the dev's
+       own. `WidgetKind`'s parser in `formoxus-macros/src/form/widget.rs`
+       already does both, with its near-miss messages, and `types!` is in
+       the same crate, so it reuses that parser rather than writing a
+       second one. One spelling for a widget wherever a dev writes one.
+    2. **No props** (`textarea { rows: 5 }` is refused), as AG refuses
+       settings: an entry names a widget TYPE, built with `Default`. A
+       widget that differs from its default is a type of the dev's own,
+       as a field that does is.
+    3. **No widget-only line.** A built-in cannot have one (AF.1), an
+       unlisted type has no field to render, and an included type changes
+       only through `replace` (AY). So a widget always rides on an entry
+       that also says the field.
+    4. **The comma is how `replace` already is: a keyword only when what
+       follows is not `=>`.** `, widget W,` is a widget clause; `, widget
+       => …` would be an entry for a type named `widget`, which `peek2`
+       tells apart.
+
+    The alternative, `Markdown => newtype String with MarkdownWidget`,
+    reads well but is a fourth keyword and does not say "widget" anywhere,
+    which the vocabulary rule wants said.
+
+AY. **DECIDED 2026-11-28 (Todd): a `replace` line is the whole entry,
+    widget included.** Todd: replacing the field while expecting the
+    library's widget to stay makes no sense, since the two might not even
+    be compatible. An app that wants
+    only a library type's widget changed restates the field:
+    `replace fixture::Stamp => newtype String, widget LoudStamp`. A
+    `replace` with no `, widget` leaves the type with no list widget, so it
+    renders with its field's `default_widget`, even if the library gave it
+    one. That follows AF ("an override is exactly a `replace` line"): one
+    line says everything about the type, and nothing is merged from a line
+    the dev cannot see. The alternative, "a `replace` keeps the library's
+    widget unless it names one", saves a few words but leaves no way to
+    take a library's widget away.
+
+    AB.8's widget check (the widget must accept the KIND of the replacement
+    field and of the library's field) is one check under this: `types!`
+    already refuses a replacement whose KIND differs from the library's, so
+    a widget that accepts one accepts the other.
+
+AZ. **DECIDED 2026-11-28 (Todd), as recommended: only `widget:` stops the
+    widget lookup.** The question was: does a type's widget reach a path
+    that names `field:` but no `widget:`? AB.7 says an override never reaches a path a form
+    configured ("a setting, `field:` or `widget:`"), but AB.9's fourth row
+    assumes an installed widget does meet a library form's own `field:`.
+    They disagree, and the suite pins the case within one form:
+    `the_registered_widget_for_a_type_beats_a_named_fields_default_widget`
+    says the form's own list's widget beats the named field's
+    `default_widget`, and `Registered`'s doc says "a path's `field:`
+    replaces the registered field and keeps the registered widget".
+    Recommended: **only `widget:` stops the widget lookup.** A path's
+    `field:` or settings choose its field; its widget is still the type's
+    (installed, then the form's list), and the build-time check (V) refuses
+    a widget that cannot render the field the path ended up with. AB.7 then
+    reads as being about fields, which is where its reason lives (the app's
+    field may not have the library's setting); a widget has no settings to
+    miss. The cost: an app's installed widget can make a library's form
+    panic at build, when that form names a `field:` of another KIND. That
+    is AB.9's fourth row, already accepted, and the message names the path.
+    The alternative, "an installed widget skips any path the form
+    configured", keeps library forms safe but makes `field:` mean two
+    things.
+
+BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
+    path at compile time, now, as step 6.4** (Claude had recommended
+    leaving it for pre-publish). The list's widget can meet things `types!`
+    cannot see when it checks the entry: a path's `field:` of another KIND
+    (AZ), and an `Option` path when the widget's `ACCEPTS_OPTIONAL` is
+    false. `form!` can see both, through a `WIDGETS` const beside
+    `TypeKinds::KINDS` (each listed type's widget's `ACCEPTS`,
+    `ACCEPTS_OPTIONAL` and `TAKES_CHOICES`, as data, since a const fn
+    cannot ask a trait) and one more `const _` per path with no `widget:`.
+    The build-time checks in `LeafArgs::node` (V) stay, for what the
+    compiler cannot see: a hand-built spec, and a library's form meeting
+    the app's installed widget (AB.9's fourth row). A path's attributes
+    against the widget are judged where they are today; 6.4 does not
+    change that.
 
 ## Traps
 
@@ -1485,52 +1581,166 @@ AW. **DECIDED 2026-11-27 (Todd): a saved value the list no longer offers
        offer is refused; and, with the server's list changed between load
        and submit, sees AW.2's message.
 
-- [ ] **6.** (Todd) The per-type widget, chosen at build (P). Rewritten
-      2026-11-25 by Claude; the render-time version (6.1 to 6.5 of
-      2026-11-24, in `a8463e0`) is superseded with L. **AB (10.7) makes the
-      per-type widget an entry in `types!` once built**; the lookup order is
-      AB.6's.
+- [ ] **6.** (Todd; Claude for 6.5) The per-type widget, chosen at build
+      (P), as an entry in `types!` (AB.10.7). Rewritten 2026-11-28 by
+      Claude, when the old box had only the folded 6.1 and the lookup, and
+      nothing said what a widget entry is. Decisions AX to BA, decided by
+      Todd the same day. The
+      render-time version of 2026-11-24 is in `a8463e0`, and the 6.1 that AM
+      folded in is in `ff71ef6`.
 
-  - [ ] **6.1** **FOLDED INTO box 6's `types!` widget entries (AM).** When
-    `types!` takes a widget for an entry, it writes a free `const _`
-    beside it asserting that the widget's `ACCEPTS` contains the entry's
-    field's `KIND`, and box 6 decides whether a built-in type can have a
-    widget entry (AF). The text below is the superseded version.
-    `widget_for` itself moved to 5.3.4 on 2026-11-26,
-    because the suite's registry calls it. What is left here is the
-    compile-time half: check the widget against `T` with an inline `const {
-    assert!(field_kind::renders::<W>(T::SHAPE, false)) }`, which fires when the
-    app is built (not under `cargo check`; see
-    `.claude/memory/const_shape_walk_blocked.md`). After W this only catches
-    something for a BUILT-IN type, `widget_for::<bool>(Textarea)` say,
-    since every user type is `Unknown` to `kind` and `renders` lets it
-    through. That case is still worth it: a built-in type has no registered
-    field, so 5.3.3 and 5.3.4's run-time check never sees it, and V's build
-    check is only for `Unknown` leaves.
+      What exists today: `TypeRegistry::widget_for` records a widget per
+      type and checks it against the type's field, and `Registered` has a
+      `widget` slot, but no form reads it, and `types!` cannot write one.
+      The 8 tests of `custom_fields.rs` section 3 are ignored (AH).
 
-    AM. **DECIDED 2026-11-26 (Todd): as recommended, 6.1 folds into box 6.**
-        Is 6.1 still a step? It is stale
-        twice over: a user struct is `Other` to `kind`, not `Unknown`, and
-        AB.10.7 makes the per-type widget an entry in `types!` rather than a
-        `widget_for` call. In `types!` the check is a free `const _` the
-        macro writes beside the entry, `W::ACCEPTS.contains(F::KIND)`, which
-        fires under `cargo check` too, with no shape walk, and covers a
-        user type exactly, because it asks the entry's own field. A widget
-        for a BUILT-IN type is AF's question (can a list change how a
-        `bool` renders?), and box 6 should settle it. Recommended: fold 6.1
-        into box 6's `types!` widget entries, with that check, and decide
-        the built-in case there.
+  - [ ] **6.1** (Todd) **`types!` takes `, widget W` (AX).**
 
-  - [ ] **6.2** (Todd) Choose in `LeafArgs::node`: `spec.widget`, else the
-    registry's widget for `self.shape` (the path's own type: `Note` for a
-    `field: NoteField` on a `Note`), else `field.default_widget(optional)`.
-    `the_apps_widget_for_a_type_beats_a_named_fields_default_widget` pins the
-    middle step. Nothing else changes: the chosen widget is stored in
-    `FieldNode::widget` as today, on both sides.
+    1. Parse it after `How`: an optional `, widget W`, where `W` is parsed
+       by `form!`'s `WidgetKind` (`formoxus-macros/src/form/widget.rs`), so
+       a built-in name resolves through `builtin_type` and a path is taken
+       as written. `Entry` gains `widget: Option<WidgetKind>`. Refuse braces
+       after `W` with a message saying an entry names a widget type and
+       takes no props (AX.2). Why reuse the parser: the unknown-name and
+       near-miss messages come with it, and a dev spells a widget the same
+       way in both macros.
+    2. In `registry()`, register it with `.widget_for::<T>(<W as
+       Default>::default())` after the entry's `.field_for(…)`. Why after:
+       `widget_for` checks the widget against the field already there, and
+       `field_for` does the reverse, so either order is checked, but after
+       gives the message about the widget, which is the line the dev just
+       wrote.
+    3. Beside each widget, a free `const _` (AM): `<W as
+       LeafWidget>::ACCEPTS.contains(<Field>::KIND) || (<W as
+       LeafWidget>::TAKES_CHOICES && <Field as Field>::HAS_CHOICES)`, the
+       same test `form!`'s `named_field_checks` writes, with `Field` the
+       entry's field (`<Name as FieldFor<T>>::Field`, so a `newtype` entry
+       is judged by its inner field). The message is formatted when the
+       macro expands, since a const panic takes only a literal: name the
+       type, the widget as written, and the field's kind. Why a free `const
+       _`: it fires under `cargo check`, with no shape walk
+       (`.claude/memory/const_shape_walk_blocked.md`).
+    4. Nothing new for a built-in type: `types!` already refuses an entry
+       for one (AF.1), so it can never get a widget.
 
-    Trap: a set's draft input renders through the same leaf code, so a
-    per-type widget for a set's item type renders in the draft too. That is
-    probably right (the draft is where a `Note` is typed); 5.2 has a test.
+    Trap: `FieldTypeSet::contains` must be a `const fn` for 3. `form!`'s
+    check already calls it in a const, so it is, but `types!` writes it with
+    `::formoxus::attrs::FieldTypeSet` in full, as every path in a macro is
+    (CLAUDE.md, the prelude rule).
+
+  - [ ] **6.2** (Todd) **The replay and `replace` carry the widget (AY).**
+
+    1. `Included` gains `widget: Option<TokenStream>`, and `replay_macro`
+       writes it after the field part, `$crate`-qualified through
+       `replayable`, the way it writes the type and the field. A built-in
+       name is expanded to its full path (`::formoxus::widgets::Textarea`)
+       before it is replayed, since the parser that reads the replay is
+       `Included`'s, not `WidgetKind`'s. Why: an included entry's widget
+       must resolve in the including crate, as its field does.
+    2. `write_list` registers an included entry's widget as it does its own
+       (6.1.2), unless the entry is superseded.
+    3. A `replace` line is the whole entry (AY): its own widget, or none. In
+       `overrides()`, a `replace` with a widget adds `.widget_for::<T>(…)`
+       after its `.field_for(…)`; one without adds nothing, so the
+       installed list holds no widget for the type, and the form's own list
+       still has the library's. **That is the trap in AY:** with 6.3's
+       order, the installed list is asked first, finds no widget, and falls
+       through to the form's list, which has the library's widget, so a
+       `replace` with no widget would keep it after all. To make AY true,
+       the installed entry must say "no widget" rather than be silent:
+       `Registered.widget` becomes a three-way value (not overridden,
+       overridden with a widget, overridden with none), or the widget
+       lookup stops at the first list that has the type at all rather than
+       the first that has a widget. Recommended: the second, for the
+       widget lookup only (6.3.1's `widget_in`), with the field lookup left
+       as it is. Not for fields too: a hand-built registry may hold a
+       widget for a type and no field (`TypeRegistry::new().widget_for::<T>(…)`,
+       installed), and a field lookup that stopped there would find no
+       field and refuse the type.
+    4. The widget check of a `replace` (AB.8) is 6.1.3's `const _` on the
+       replace line, against the replacement field. The existing KIND check
+       keeps the library's field the same kind, so that one check covers
+       both.
+
+  - [ ] **6.3** (Todd) **Choose in `LeafArgs::node`.** `spec.widget`, else
+    the type's widget for `self.shape` (the path's own type: `Note` for a
+    `field: NoteField` on a `Note`) through AB.6's order, else
+    `field.default_widget(self.optional)`.
+
+    1. `TypeRegistry::widget_in(types, shape) -> Option<&'static
+       AnyWidget>`, beside `field_in`. The comment on `find` says it will be
+       `find(types, shape, |r| r.widget.as_ref())`, but 6.2.3 needs it to
+       stop at the first list that has the type, widget or not, so it is a
+       lookup of its own (or `find` takes a flag). Fix `find`'s comment
+       either way.
+    2. `LeafArgs` gains `pub(crate) types: Option<&'static TypeRegistry>`,
+       filled from `walk.types` where `build.rs` builds it (the `leaf`
+       closure in `node_for_shape`), as `errors` was in 5.7.3. Why
+       `pub(crate)`: a `NodeCtor` is handed a `LeafArgs`, and a dev's
+       constructor has no business choosing a widget behind the spec's
+       back.
+    3. The widget goes in `FieldNode::widget` as today, on both sides, so
+       server and client agree (P), and the build-time checks below it
+       (`accepts`, `accepts_optional`) now judge the chosen widget. That is
+       what AZ and BA lean on. Read their messages again: "Give this path a
+       widget that renders …" is still right for a list's widget, but it
+       should also say the widget came from the type's list entry, or a dev
+       will look for a `widget:` that is not there. The message is mine;
+       leave a TODO and I will word it in 6.5.
+    4. AZ: a path with `field:` and no `widget:` still gets the type's
+       widget. Nothing to write for it; the order above already does it.
+
+    Traps:
+    1. A set's draft input renders through the same leaf code, so a
+       per-type widget for a set's item type renders in the draft too. That
+       is probably right (the draft is where a `Note` is typed); 6.5 has a
+       test.
+    2. Not a trap, checked 2026-11-28: trimming reads the widget
+       (`FieldNode::is_password`, from `self.widget`) when a value is
+       parsed, long after the widget is stored, so `Secret => newtype
+       String, widget password` goes untrimmed on the server too with
+       nothing more written. `a_registered_password_widget_is_not_trimmed_on_the_server`
+       pins it.
+
+  - [ ] **6.4** (Todd) **The compile-time check of a list's widget
+    against each path (BA).** `TypeKinds` gains `const
+    WIDGETS: &'static [(&'static Shape, FieldTypeSet, bool, bool)]` (shape,
+    `ACCEPTS`, `ACCEPTS_OPTIONAL`, `TAKES_CHOICES`), written by `types!`
+    for each entry with a widget, and `form!` writes one `const _` per path
+    with no `widget:` whose type has one: the path's field (its `field:`,
+    or the list's) against the widget's set, and `ACCEPTS_OPTIONAL` for a
+    path under `?`. Why data and not a trait: a const fn cannot ask whether
+    a trait is implemented, which is why `KINDS` is data too. The
+    build-time checks of 6.3.3 stay, for a hand-built spec and for a
+    library form meeting an installed widget (AB.9's fourth row), which no
+    compile-time check can see.
+
+  - [ ] **6.5** (Claude) **Tests, goldens and docs**, once 6.1 to 6.3 have
+    landed.
+
+    1. `CustomTypes` gains the widgets section 3 wants: `Note => newtype
+       String, widget NoteWidget`, `Secret => newtype String, widget
+       password`, `Topic => field TopicField, widget textarea`. Un-ignore
+       the 8 tests (AH), rewrite their comments for `types!`, and drop the
+       `#[expect(dead_code)]` on `NoteWidget`.
+    2. New suite tests: a set's draft renders with the item type's widget
+       (6.3, trap 1); a `replace` with a widget reaches a library form; a
+       `replace` with none takes the library's widget away (AY, the reason
+       for 6.2.3); the fixture's `pinned` path (`field: PinnedStamp`) gets
+       the installed widget (AZ); a list widget at an `Option` path whose
+       widget cannot be blank panics at build in a hand-built spec, naming
+       the path and the list entry (BA).
+    3. Goldens: a widget that cannot render its entry's field; an unknown
+       widget name in `types!` (the near-miss message); props on a widget
+       entry; a `replace` whose widget cannot render its field; and 6.4's
+       two, a `field:` of another kind beside a type's widget and a type's
+       widget that cannot be blank at a `?` path.
+    4. Docs: `type_registry.rs`'s module docs ("A list cannot name a widget
+       for a type yet"), `widget_for`'s ("No form reads it yet"),
+       `Registered`'s, the `types!` grammar at the top of
+       `formoxus-macros/src/types.rs` and on the `types!` macro itself, and
+       the build-time messages of 6.3.3. Memory: the type-registry note and
+       the handoff.
 
 - [ ] **7.** (Claude) Everything compiles and passes: suite, examples, e2e. A
       gallery example and an e2e pair (a time limit typed as `1h15m` that
