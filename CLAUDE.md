@@ -14,8 +14,8 @@ formoxus/           — the library
 formoxus-macros/    — proc macros: form! and using_fns!, nothing else
 formoxus-spec/      — the HTML attribute table both depend on; no dependencies (2026-10-03;
                       `formoxus-attrs` until 2026-10-10)
-cet/                — value types for plain models (`Email`, `Password`); depends only on
-                      facet; formoxus always depends on it and gives each type a field
+cet/                — value types for plain models (`Email`, `Password`); depends on facet
+                      and `htmlmail`; formoxus always depends on it, gives each type a field
                       (2026-11-29; see `formoxus/CET_PLAN.md`)
 ```
 

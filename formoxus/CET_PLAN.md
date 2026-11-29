@@ -1,7 +1,6 @@
 # `cet`: value types for plain models, and formoxus's fields for them
 
-Status: 2026-11-29. A to C and E to I DECIDED by Todd the same day; D and F
-answered, awaiting his word. Box 3a (the empty crate) is built.
+Status: 2026-11-29. A to I all DECIDED by Todd the same day. Box 3a (the empty crate) is built.
 This plan replaces `CUSTOM_FIELDS_PLAN.md` box 11 ("More built-in types").
 
 ## Why
@@ -17,7 +16,8 @@ Todd decided on 2026-11-29 that each type comes from a crate the model can
 depend on without a form library behind it. For `Email` and `Password` no
 existing crate works, because none implements `Facet` (see below), so we
 write a small one: **`cet`** (the end of "facet", and French for "this").
-It depends only on facet. It is also where box 10's model constraints will
+It depends only on facet and `htmlmail` (decision D). It is also where box
+10's model constraints will
 go, so the name `facetous` is retired.
 
 `Email` and `Password` come first, because they are the two a real form
@@ -101,7 +101,7 @@ A. **DECIDED (Todd, 2026-11-29): every `cet` type that can be a field's
 
 B. **DECIDED with A: there is no `cet` feature**, on formoxus or on
    `formoxus-macros`. `cet` depends only on facet, which formoxus already
-   depends on, so it costs one tiny crate.
+   depends on, and `htmlmail`, so it costs two tiny crates.
 
 C. **DECIDED (Todd): the code `form!` and `types!` write names the types
    through formoxus.** That code expands in the dev's crate, which may not
@@ -113,8 +113,8 @@ C. **DECIDED (Todd): the code `form!` and `types!` write names the types
    re-exports" rule is not broken. A public `formoxus::cet` would be a
    publish-time decision.
 
-D. **What counts as an email: WHATWG's "valid email address" rule exactly
-   (recommended; Todd asked where it comes from, answered below).** It is the rule the browser's `type=email` checks, so the
+D. **DECIDED (Todd): what counts as an email is WHATWG's "valid email
+   address" rule, through the `htmlmail` crate (below).** It is the rule the browser's `type=email` checks, so the
    browser and the server can never disagree about a value. That means:
    1. `a@b` is accepted, with no dot in the domain, as the browser accepts
       it.
@@ -126,8 +126,7 @@ D. **What counts as an email: WHATWG's "valid email address" rule exactly
       the app's business, since whether a mailbox's local part is
       case-sensitive depends on the mail server.
 
-   The rule is hand-written, with no regex crate, so `cet` stays at one
-   dependency.
+   No regex crate is involved.
 
    **Where it comes from** (read 2026-11-29, "Last Updated 27 November
    2026"): the HTML Living Standard, section 4.10.5.1.5, "Email state
@@ -185,18 +184,34 @@ D. **What counts as an email: WHATWG's "valid email address" rule exactly
    having for the email keyboard on a phone, and because the browser
    converts a Unicode domain to punycode for us.
 
-   Recommended: hand-write WHATWG's rule (about forty lines, no regex) and
-   add RFC 5321's length limits on top, with a message of their own. That
-   is the browser's rule or stricter, so it never meets the case above. A
-   too-long address passes the browser's check and is refused by formoxus's
-   in the browser, before anything is sent.
+   **DECIDED (Todd, 2026-11-29): `Email::new` calls `htmlmail::is_valid`.**
+   `htmlmail` 0.1.1 (read in full 2026-11-29: 104 lines, `no_std`,
+   `forbid(unsafe_code)`, MIT or Apache-2.0,
+   <https://codeberg.org/aumetra/htmlmail>) is one function, `is_valid(&str)
+   -> bool`. It implements exactly WHATWG's rule plus SMTP's limits: a
+   local part of at most 64 octets, labels of at most 63, and at most 320
+   in all. That is the browser's rule or stricter, so it never meets the
+   case above: a too-long address passes the browser's check and is refused
+   by formoxus's in the browser, before anything is sent. It runs property
+   tests against WHATWG's own regex and was fuzzed for 1.67 billion inputs.
+   Its one dependency is `winnow` 1.0 (`parser` feature, no required
+   dependencies), which formoxus's lock already holds.
+
+   Accepted risks: it has 184 downloads and one author. At 104 lines it can
+   be read whole, and copied into `cet` under its licence if it is ever
+   abandoned. It returns only a `bool`, so `EmailError` cannot say what is
+   wrong; one message covers every refusal. Rejected: `validator` and
+   `garde` (whole validation frameworks pulling in `regex`, `idna`, `url`
+   or `serde_json`), `fast_chemail` (last released 2019, and refuses some
+   addresses WHATWG allows), and hand-writing it (Todd prefers depending on
+   a crate).
 
 E. **DECIDED (Todd): `Email`'s API as in the design:** `new`, `FromStr`,
    `Display`, `as_str` and `into_string`, plus `domain()` and `local()`
    since they are free once the text is known to be valid. `EmailError` is
    a unit struct with a `Display` that reads as a message for the user.
 
-F. **`Password`'s API.** apcsp's own, read 2026-11-29
+F. **DECIDED (Todd): `Password`'s API as recommended below.** apcsp's own, read 2026-11-29
    (`crates/models/src/users/password.rs`), for comparison:
    1. `#[derive(Debug)] pub struct Password(String)`. The derived `Debug`
       prints the password itself.
@@ -299,7 +314,7 @@ J. **Box 10 moves into `cet` (a note, not a decision to make now).** The
       derive. Added to `just msrv` and CLAUDE.md's layout. `just ci` green.
 
 - [ ] **3b.** (Todd) `Email`, `EmailError` and `Password` in `cet`, as
-      decided in D to G.
+      decided in D to G. `htmlmail` is already in `cet/Cargo.toml`.
 
 - [ ] **3c.** (Todd and Claude) Talk about the attributes (decision J)
       before going on.

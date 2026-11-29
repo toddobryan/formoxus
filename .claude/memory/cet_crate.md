@@ -1,6 +1,6 @@
 ---
 name: cet-crate
-description: "DECIDED 2026-11-29 (Todd): value types come from a crate a model can depend on; `cet` (facet-only, French 'this', end of 'facet') holds Email + Password and later box 10's constraints; `facetous` retired; plan formoxus/CET_PLAN.md"
+description: "DECIDED 2026-11-29 (Todd): value types come from a crate a model can depend on; `cet` (facet + `htmlmail` only, French 'this', end of 'facet') holds Email + Password and later box 10's constraints; `facetous` retired; plan formoxus/CET_PLAN.md"
 metadata:
   type: project
 ---
@@ -13,7 +13,9 @@ formoxus ([[models-stay-plain]]).
    have no `Facet` impl, and the orphan rule means only facet or the type's
    own crate can add one. A type without `Facet` cannot sit in a model at
    all. `secrecy::SecretString` lacks `PartialEq` (a field `Value` needs it).
-2. **So we write `cet`**: in this workspace, depends only on `facet`,
+2. **So we write `cet`**: in this workspace, depends on `facet` and
+   `htmlmail` (Todd chose it for `Email`: WHATWG's rule + SMTP limits, 104
+   lines, one dep `winnow`; plan decision D),
    holds `Email` and `Password` first. **No feature gate** (Todd, same day):
    formoxus always depends on `cet`, and EVERY `cet` type that can be a
    field's type is a formoxus built-in with its field and widget, so

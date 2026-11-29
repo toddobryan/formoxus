@@ -18,7 +18,11 @@ crate, Todd writes the two types, then we talk about the attributes); D
 (source: WHATWG HTML 4.10.5.1.5) and F (apcsp's Password: derived Debug
 leaks it, Deref reads it silently) answered in the plan. Box 3a DONE: empty
 `cet/` crate, workspace `facet` lost `reflect` (formoxus asks for it), ci
-green, uncommitted. NEXT: Todd writes `Email`/`Password` (3b), then 3c.
+green, uncommitted. Then D DECIDED: `Email::new` calls `htmlmail::is_valid` (in `cet/Cargo.toml`,
+uncommitted). Branch `cet`, `ee24f6d` committed, not pushed. apcsp note
+`replace_password_with_cet.md` written, NOT committed (permission check
+blocked an unasked commit+push). F DECIDED too, so A-I all decided. NEXT: Todd writes `Email`/`Password`
+(3b), then 3c (talk about the attributes).
 
 ## ▶ 2026-11-29 latest: box 7 DONE
 
