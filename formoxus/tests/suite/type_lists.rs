@@ -656,6 +656,40 @@ fn a_list_that_includes_a_library_reads_its_types() {
     );
 }
 
+// ── A `replace` line and the included widget (6.2) ───────────────────────
+
+// The fixture gives `Crest` a `textarea`. A `replace` may change the field,
+// the widget, or both (decision AY, amended). Neither list is installed;
+// these check what each list registers. Which widget a form then renders is
+// box 6.3's, and its tests are 6.5's.
+formoxus::types! {
+    struct CrestWidgetReplaced;
+    include formoxus_fixture_lib::FixtureTypes;
+    replace formoxus_fixture_lib::Crest => widget text,
+}
+
+formoxus::types! {
+    struct CrestFieldReplaced;
+    include formoxus_fixture_lib::FixtureTypes;
+    replace formoxus_fixture_lib::Crest => newtype String,
+}
+
+/// The new widget takes the included one's place rather than sitting beside
+/// it: a second widget for one type would panic as the list is built.
+#[gtest]
+fn a_replaced_widget_takes_the_included_widgets_place() {
+    let _ = CrestWidgetReplaced::registry();
+    let _ = CrestWidgetReplaced::overrides();
+}
+
+/// A new field under the included widget: both lists build, and the
+/// widget's check against the new field passed when this crate compiled.
+#[gtest]
+fn a_replaced_field_keeps_the_included_widget() {
+    let _ = CrestFieldReplaced::registry();
+    let _ = CrestFieldReplaced::overrides();
+}
+
 // ── Overrides: the installed `replace` lines ─────────────────────────────
 
 /// The suite's override for the fixture's `Stamp`: upper case out, lower case

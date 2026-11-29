@@ -10,14 +10,17 @@
 //! T => newtype V,                 // T read and written through the list's field for V
 //! T => field F,                   // T through F, built with `F::default()`
 //! T => field F, widget W,         // and rendered with W, built with `W::default()`
-//! replace krate::T => field F,    // an included entry, superseded (AF)
+//! replace krate::T => field F,    // an included entry's field, superseded (AF)
+//! replace krate::T => widget W,   // its widget alone
 //! ```
 //!
 //! `, widget W` may follow either kind of entry, `replace` included (box 6,
 //! decision AX). `W` is spelled as `form!`'s `widget:` spells it, a
 //! lowercase built-in name or a path to a widget type, and parsed by the same
-//! parser; unlike `widget:` it takes no props (AX.2). A `replace` line is the
-//! whole entry, so one without `, widget` leaves the type with none (AY).
+//! parser; unlike `widget:` it takes no props (AX.2). A `replace` changes the
+//! field, the widget or both, and what it does not name it keeps from the
+//! included entry (AY, amended 2026-11-28); a part it keeps is checked against
+//! the part it changes. One `replace` line per type.
 //!
 //! What it writes: the struct; one `FieldFor` impl per entry, per built-in and
 //! for `Option<T>`; `registry()`, `overrides()` and `install()`; and, for a
@@ -107,7 +110,8 @@ impl How {
             "field" => Ok(How::Field(quote!(#arg))),
             _ => Err(syn::Error::new(
                 kw.span(),
-                "expected `newtype` or `field` after `=>`: `T => newtype String` or `T => field YourField`",
+                "expected `newtype` or `field` after `=>`: `T => newtype String` or `T => field \
+                 YourField` (or, on a `replace` line, `widget`)",
             )),
         }
     }
@@ -137,10 +141,38 @@ struct Included {
     path: String,
     ty: TokenStream,
     how: How,
+    /// The entry's widget's type, `$crate`-qualified or a full path to a
+    /// built-in, if it has one.
+    widget: Option<TokenStream>,
+}
+
+impl Included {
+    /// The widget as a message names it: its type's last segment.
+    fn widget_written(&self) -> String {
+        self.widget
+            .clone()
+            .into_iter()
+            .flatten()
+            .filter_map(|tt| match tt {
+                proc_macro2::TokenTree::Ident(ident) => Some(ident.to_string()),
+                _ => None,
+            })
+            .last()
+            .unwrap_or_default()
+    }
+
+    /// The replay's form of this entry, as [`Parse`] reads it back.
+    fn replayed(&self) -> TokenStream {
+        let (krate, path, ty) = (&self.krate, &self.path, &self.ty);
+        let (kw, arg) = (self.how.keyword(), self.how.arg());
+        let widget = self.widget.iter();
+        quote!((#krate #path { #ty } #kw { #arg } #(widget { #widget })*),)
+    }
 }
 
 impl Parse for Included {
-    /// `("krate" "path" { ty } newtype { V })`, as `replay_macro` writes it.
+    /// `("krate" "path" { ty } newtype { V } widget { W })`, as `replay_macro`
+    /// writes it; the `widget { W }` only for an entry with a widget.
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let content;
         parenthesized!(content in input);
@@ -158,11 +190,20 @@ impl Parse for Included {
         } else {
             How::Field(arg)
         };
+        let widget = if content.is_empty() {
+            None
+        } else {
+            content.parse::<Ident>()?;
+            let widget;
+            braced!(widget in content);
+            Some(widget.parse::<TokenStream>()?)
+        };
         Ok(Included {
             krate: krate.value(),
             path: path.value(),
             ty,
             how,
+            widget,
         })
     }
 }
@@ -171,7 +212,9 @@ impl Parse for Included {
 struct Entry {
     replace: bool,
     ty: Type,
-    how: How,
+    /// `None` only on a `replace` that changes the widget alone,
+    /// `replace krate::T => widget W` (decision AY, amended).
+    how: Option<How>,
     /// `, widget W`, if written: the type's widget in every form that reads
     /// this list, unless a path names its own (decision AX).
     widget: Option<WidgetRef>,
@@ -196,6 +239,12 @@ fn parse_widget(input: ParseStream<'_>) -> syn::Result<Option<WidgetRef>> {
     }
     input.parse::<Token![,]>()?;
     input.parse::<Ident>()?;
+    widget_after_keyword(input).map(Some)
+}
+
+/// The `W` of `widget W`, with what an entry's widget cannot be refused: props
+/// (AX.2) and a widget that renders a whole set.
+fn widget_after_keyword(input: ParseStream<'_>) -> syn::Result<WidgetRef> {
     let widget: WidgetRef = input.parse()?;
     if let Some(first) = widget.props.first() {
         return Err(syn::Error::new_spanned(
@@ -222,7 +271,7 @@ fn parse_widget(input: ParseStream<'_>) -> syn::Result<Option<WidgetRef>> {
             ),
         ));
     }
-    Ok(Some(widget))
+    Ok(widget)
 }
 
 impl Parse for Entry {
@@ -235,7 +284,26 @@ impl Parse for Entry {
         }
         let ty: Type = input.parse()?;
         input.parse::<Token![=>]>()?;
-        let how = How::parse_after_arrow(input)?;
+        // `replace krate::T => widget W`: the widget alone.
+        if input.fork().parse::<Ident>().is_ok_and(|i| i == "widget") {
+            let keyword: Ident = input.parse()?;
+            if !replace {
+                return Err(syn::Error::new(
+                    keyword.span(),
+                    "a type of your own needs a field as well as a widget: `T => newtype \
+                     String, widget W` or `T => field YourField, widget W`. A widget alone \
+                     is for a `replace` line, which keeps the included list's field",
+                ));
+            }
+            let widget = widget_after_keyword(input)?;
+            return Ok(Entry {
+                replace,
+                ty,
+                how: None,
+                widget: Some(widget),
+            });
+        }
+        let how = Some(How::parse_after_arrow(input)?);
         let widget = parse_widget(input)?;
         Ok(Entry {
             replace,
@@ -423,11 +491,7 @@ impl Input {
             .to_compile_error();
         }
         let replay = format_ident!("__formoxus_replay_{list}");
-        let gathered = self.included.iter().map(|inc| {
-            let (krate, path, ty) = (&inc.krate, &inc.path, &inc.ty);
-            let (kw, arg) = (inc.how.keyword(), inc.how.arg());
-            quote!((#krate #path { #ty } #kw { #arg }),)
-        });
+        let gathered = self.included.iter().map(Included::replayed);
         let (attrs, vis, name, rest) = (&self.attrs, &self.vis, &self.name, &self.rest);
         quote! {
             ::#krate::#replay! {
@@ -460,8 +524,11 @@ impl Input {
             }
         }
 
-        // Each `replace`, matched to the included entry it supersedes.
+        // Each `replace`, matched to the included entry it supersedes: its
+        // field, its widget, or both (decision AY, amended).
         let mut superseded = vec![false; self.included.len()];
+        let mut widget_superseded = vec![false; self.included.len()];
+        let mut replaced_already = vec![false; self.included.len()];
         let mut kind_checks = Vec::new();
         for entry in entries.iter().filter(|e| e.replace) {
             let segs = type_path(&entry.ty).map(segments).unwrap_or_default();
@@ -479,7 +546,51 @@ impl Input {
                      To give a type of your own its field, list it without `replace`",
                 ));
             };
+            if replaced_already[at] {
+                let ty = &entry.ty;
+                let type_name = quote!(#ty).to_string().replace(' ', "");
+                return Err(syn::Error::new_spanned(
+                    ty,
+                    format!(
+                        "`{type_name}` is already replaced above, and a type gets one `replace` \
+                         line: to change its field and its widget, write both on one line, \
+                         `replace {type_name} => field YourField, widget YourWidget`"
+                    ),
+                ));
+            }
+            replaced_already[at] = true;
+            widget_superseded[at] = entry.widget.is_some();
+            let ty = &entry.ty;
+            let Some(_) = &entry.how else {
+                // The widget alone: the included field stays, and the widget
+                // is checked against it below.
+                continue;
+            };
             superseded[at] = true;
+            // A new field under the included list's widget: allowed, as long
+            // as the widget can render it (AY, amended). The kind check below
+            // keeps the `KIND`, so this fails only where the widget took the
+            // included field through its choices, and the new field has none.
+            if let (Some(theirs), None) = (&self.included[at].widget, &entry.widget) {
+                let written = self.included[at].widget_written();
+                let type_name = quote!(#ty).to_string().replace(' ', "");
+                let message = format!(
+                    "`{type_name}`'s widget in the included list, `{written}`, cannot render the \
+                     field this `replace` gives it. Replace the widget too, on the same line: \
+                     `replace {type_name} => field YourField, widget YourWidget`"
+                );
+                let theirs_field = quote!(<#name as #field_for<#ty>>::Field);
+                kind_checks.push(quote_spanned! { type_path(ty).and_then(|p| p.segments.last()).map_or_else(Span::call_site, |s| s.ident.span())=>
+                    #[allow(clippy::assertions_on_constants)]
+                    const _: () = ::core::assert!(
+                        <#theirs as ::formoxus::widgets::LeafWidget>::ACCEPTS
+                            .contains(<#theirs_field as #field>::KIND)
+                            || (<#theirs as ::formoxus::widgets::LeafWidget>::TAKES_CHOICES
+                                && <#theirs_field as #field>::HAS_CHOICES),
+                        #message
+                    );
+                });
+            }
             // AB.8: the included list's forms render the type with a widget
             // for its kind; a replacement of another kind is a mistake.
             let ty = &entry.ty;
@@ -600,17 +711,33 @@ impl Input {
             listed.push(ty);
         }
         let first_own = listed.len(); // `KINDS` leaves out the built-ins
-        for (inc, gone) in self.included.iter().zip(&superseded) {
+        for ((inc, gone), widget_gone) in self
+            .included
+            .iter()
+            .zip(&superseded)
+            .zip(&widget_superseded)
+        {
             if !gone {
                 impls.push(impl_for(&inc.ty, &inc.how));
                 listed.push(inc.ty.clone());
             }
+            // An included widget is registered unless a `replace` names
+            // another, whether or not it replaced the field.
+            if let (Some(widget), false) = (&inc.widget, widget_gone) {
+                let ty = &inc.ty;
+                widget_registrations.push(quote! {
+                    .widget_for::<#ty>(<#widget as ::core::default::Default>::default())
+                });
+            }
         }
         let mut replaced = Vec::new();
         for entry in entries {
+            let Some(how) = &entry.how else {
+                continue;
+            };
             let ty = &entry.ty;
             let ty = quote!(#ty);
-            impls.push(impl_for(&ty, &entry.how));
+            impls.push(impl_for(&ty, how));
             listed.push(ty.clone());
             if entry.replace {
                 replaced.push(ty);
@@ -716,11 +843,25 @@ impl Input {
                     segs[from..].join("::")
                 })
                 .unwrap_or_default();
+            let how = entry
+                .how
+                .as_ref()
+                .expect("only a `replace` line has no field, and those are not replayed");
             let ty = replayable(&entry.ty)?;
-            let arg: Type = syn::parse2(entry.how.arg().clone())?;
+            let arg: Type = syn::parse2(how.arg().clone())?;
             let arg = replayable(&arg)?;
-            let kw = entry.how.keyword();
-            items.push(quote!((#krate #path { #ty } #kw { #arg }),));
+            let kw = how.keyword();
+            // The widget's full path, so it resolves in the crate that
+            // includes this list (6.2.1): a built-in's is already absolute.
+            let widget = match &entry.widget {
+                Some(widget) => {
+                    let widget: Type = syn::parse2(widget.type_tokens())?;
+                    let widget = replayable(&widget)?;
+                    quote!(widget { #widget })
+                }
+                None => TokenStream::new(),
+            };
+            items.push(quote!((#krate #path { #ty } #kw { #arg } #widget),));
         }
         let replay = format_ident!("__formoxus_replay_{}", self.name);
         let acc = Ident::new("acc", Span::call_site());
@@ -776,6 +917,22 @@ mod tests {
         });
         expect_that!(parsed.len(), eq(4));
         expect_that!(parsed.iter().all(|e| e.widget.is_none()), eq(true));
+    }
+
+    /// `replace krate::T => widget W` changes the widget alone (AY,
+    /// amended): no field part, and the next entry still parses.
+    #[gtest]
+    fn a_replace_may_name_a_widget_alone() {
+        let parsed = entries(quote! {
+            replace lib::Stamp => widget textarea,
+            Topic => field TopicField,
+        });
+        expect_that!(parsed.len(), eq(2));
+        expect_that!(parsed[0].how.is_none(), eq(true));
+        expect_that!(
+            parsed[0].widget.as_ref().map(WidgetRef::written),
+            some(eq("textarea"))
+        );
     }
 
     #[gtest]

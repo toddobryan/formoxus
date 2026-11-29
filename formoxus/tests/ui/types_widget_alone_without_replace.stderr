@@ -1,0 +1,5 @@
+error: a type of your own needs a field as well as a widget: `T => newtype String, widget W` or `T => field YourField, widget W`. A widget alone is for a `replace` line, which keeps the included list's field
+  --> tests/ui/types_widget_alone_without_replace.rs:11:13
+   |
+11 |     Note => widget textarea,
+   |             ^^^^^^

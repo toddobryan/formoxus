@@ -17,6 +17,8 @@
 //!    installed (decision AF.3).
 //! 4. [`PinnedStamp`] is the field [`forms::card`] names on one path with
 //!    `field:`, so an override must not reach that path (AB.7).
+//! 5. [`Crest`] is the one entry with a widget, `textarea`, so the replay has a
+//!    widget to carry into the suite's lists (`CUSTOM_FIELDS_PLAN.md` 6.2).
 
 use facet::Facet;
 use formoxus::attrs::FieldType;
@@ -32,6 +34,9 @@ pub struct Stamp(pub String);
 
 #[derive(Facet, Clone, Debug, PartialEq)]
 pub struct Seal(pub String);
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+pub struct Crest(pub String);
 
 #[derive(Facet, Clone, Debug, PartialEq)]
 pub struct Card {
@@ -51,6 +56,7 @@ formoxus::types! {
     pub struct FixtureTypes;
     Badge => newtype String,
     Stamp => newtype String,
+    Crest => newtype String, widget textarea,
 }
 
 formoxus::types! {

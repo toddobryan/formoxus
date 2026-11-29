@@ -831,24 +831,43 @@ AX. **DECIDED 2026-11-28 (Todd): a `types!` entry names its widget after
     reads well but is a fourth keyword and does not say "widget" anywhere,
     which the vocabulary rule wants said.
 
-AY. **DECIDED 2026-11-28 (Todd): a `replace` line is the whole entry,
-    widget included.** Todd: replacing the field while expecting the
-    library's widget to stay makes no sense, since the two might not even
-    be compatible. An app that wants
-    only a library type's widget changed restates the field:
-    `replace fixture::Stamp => newtype String, widget LoudStamp`. A
-    `replace` with no `, widget` leaves the type with no list widget, so it
-    renders with its field's `default_widget`, even if the library gave it
-    one. That follows AF ("an override is exactly a `replace` line"): one
-    line says everything about the type, and nothing is merged from a line
-    the dev cannot see. The alternative, "a `replace` keeps the library's
-    widget unless it names one", saves a few words but leaves no way to
-    take a library's widget away.
+AY. **DECIDED 2026-11-28 (Todd), AMENDED the same day (Todd): a `replace`
+    line changes the field, the widget, or both, and keeps from the
+    included entry whatever it does not name.**
 
-    AB.8's widget check (the widget must accept the KIND of the replacement
-    field and of the library's field) is one check under this: `types!`
-    already refuses a replacement whose KIND differs from the library's, so
-    a widget that accepts one accepts the other.
+    ```rust
+    replace fixture::Stamp => field LoudStamp,                  // field; keeps the widget
+    replace fixture::Crest => widget text,                      // widget; keeps the field
+    replace fixture::Badge => field LoudBadge, widget textarea, // both
+    ```
+
+    First decided as "a `replace` is the whole entry, widget included", on
+    the reasoning that a new field under the library's widget might not be
+    compatible. Todd then reversed it: a dev who changes one part may make
+    the two incompatible, but as long as they are compatible, either part
+    may be changed alone. So the part that is kept is checked against the
+    part that changes, when the app compiles:
+    1. **A new widget alone** is checked against the included field, as any
+       entry's widget is against its field (6.1's `const _`).
+    2. **A new field alone** keeps the included widget, which is checked
+       against it. `types!` already refuses a replacement field whose KIND
+       differs from the library's, so this can fail only where the
+       library's widget took its field through choices (a `select` over a
+       `ChoiceField`) and the new field has none.
+    3. **One `replace` line per type.** Two lines for one type, one for the
+       field and one for the widget, are refused: a reader should not have
+       to merge them.
+
+    A cost, accepted: a `replace` cannot take a library's widget away and
+    leave none; it can only name another. Nothing has asked for that.
+
+    How it reaches forms needs no new lookup: `overrides()` holds only the
+    parts a `replace` names, and AB.6's order already asks the installed
+    list first and falls through, part by part, to the form's own list. So
+    a field-only `replace` gets the library's widget from the library's
+    list, and a widget-only one the library's field. That retires the
+    first version's 6.2.3, which needed the widget lookup to stop at the
+    first list holding the type.
 
 AZ. **DECIDED 2026-11-28 (Todd), as recommended: only `widget:` stops the
     widget lookup.** The question was: does a type's widget reach a path
@@ -1638,39 +1657,36 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
     `::formoxus::attrs::FieldTypeSet` in full, as every path in a macro is
     (CLAUDE.md, the prelude rule).
 
-  - [ ] **6.2** (Todd) **The replay and `replace` carry the widget (AY).**
+  - [x] **6.2** (Claude, at Todd's request) **The replay and `replace`
+    carry the widget (AY, amended).** **DONE 2026-11-28.** Rewritten when
+    AY was amended; the first version's 6.2.3 (a widget lookup that stops
+    at the first list holding the type) is retired, for the reason at the
+    end of AY.
 
-    1. `Included` gains `widget: Option<TokenStream>`, and `replay_macro`
-       writes it after the field part, `$crate`-qualified through
-       `replayable`, the way it writes the type and the field. A built-in
-       name is expanded to its full path (`::formoxus::widgets::Textarea`)
-       before it is replayed, since the parser that reads the replay is
-       `Included`'s, not `WidgetKind`'s. Why: an included entry's widget
-       must resolve in the including crate, as its field does.
-    2. `write_list` registers an included entry's widget as it does its own
-       (6.1.2), unless the entry is superseded.
-    3. A `replace` line is the whole entry (AY): its own widget, or none. In
-       `overrides()`, a `replace` with a widget adds `.widget_for::<T>(…)`
-       after its `.field_for(…)`; one without adds nothing, so the
-       installed list holds no widget for the type, and the form's own list
-       still has the library's. **That is the trap in AY:** with 6.3's
-       order, the installed list is asked first, finds no widget, and falls
-       through to the form's list, which has the library's widget, so a
-       `replace` with no widget would keep it after all. To make AY true,
-       the installed entry must say "no widget" rather than be silent:
-       `Registered.widget` becomes a three-way value (not overridden,
-       overridden with a widget, overridden with none), or the widget
-       lookup stops at the first list that has the type at all rather than
-       the first that has a widget. Recommended: the second, for the
-       widget lookup only (6.3.1's `widget_in`), with the field lookup left
-       as it is. Not for fields too: a hand-built registry may hold a
-       widget for a type and no field (`TypeRegistry::new().widget_for::<T>(…)`,
-       installed), and a field lookup that stopped there would find no
-       field and refuse the type.
-    4. The widget check of a `replace` (AB.8) is 6.1.3's `const _` on the
-       replace line, against the replacement field. The existing KIND check
-       keeps the library's field the same kind, so that one check covers
-       both.
+    1. `Included` has `widget: Option<TokenStream>`. `replay_macro` writes
+       `widget { W }` after the field part, through `replayable`, with a
+       built-in name expanded to its full path first; `Included::replayed`
+       writes it again when the next `include` is called.
+    2. `write_list` registers an included entry's widget in `registry()`
+       unless a `replace` names another, whether or not the `replace`
+       changed the field.
+    3. A `replace` takes `=> widget W` alone, and `Entry.how` is an
+       `Option` for it. Either part alone is fine; the part kept is checked
+       against the part changed (AY.1, AY.2), and a second `replace` of one
+       type is refused (AY.3). `overrides()` holds only the parts a
+       `replace` names; AB.6's lookup does the rest.
+    4. AB.8's widget check is 6.1's `const _`, on the `replace` line.
+
+    The fixture library has a `Crest` with `widget textarea`, so there is a
+    widget to carry. Tests: an inline parse test for `=> widget W`; two
+    suite lists, one for each kind of single-part `replace`, whose
+    `registry()` must build (the widget-only one panicked, as it should,
+    when the included widget was registered as well, a mutation checked by
+    hand); three goldens (`types_widget_alone_without_replace`,
+    `types_replace_widget_alone_cannot_render`, `types_replaced_twice`).
+    AY.2's check has no golden: it fails only for a library widget that took
+    its field through choices, and the fixture has no `ChoiceField`. That
+    test can wait for 6.5.
 
   - [ ] **6.3** (Todd) **Choose in `LeafArgs::node`.** `spec.widget`, else
     the type's widget for `self.shape` (the path's own type: `Note` for a
@@ -1678,11 +1694,10 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
     `field.default_widget(self.optional)`.
 
     1. `TypeRegistry::widget_in(types, shape) -> Option<&'static
-       AnyWidget>`, beside `field_in`. The comment on `find` says it will be
-       `find(types, shape, |r| r.widget.as_ref())`, but 6.2.3 needs it to
-       stop at the first list that has the type, widget or not, so it is a
-       lookup of its own (or `find` takes a flag). Fix `find`'s comment
-       either way.
+       AnyWidget>`, beside `field_in`, as `find(types, shape, |r|
+       r.widget.as_ref())`, which is what the comment on `find` already
+       says. (The first version of 6.2 needed a lookup of its own here;
+       amended AY does not.)
     2. `LeafArgs` gains `pub(crate) types: Option<&'static TypeRegistry>`,
        filled from `walk.types` where `build.rs` builds it (the `leaf`
        closure in `node_for_shape`), as `errors` was in 5.7.3. Why
