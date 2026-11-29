@@ -1,5 +1,5 @@
-//! The app's own types: which [`Field`] reads each one, for every form that
-//! meets it.
+//! The app's own types: which [`Field`] reads each one, and optionally which
+//! widget renders it, for every form that meets it.
 //!
 //! A model derives only `Facet`, so formoxus cannot tell from a
 //! `struct TimeLimit(u32)` that the user types `1h15m`. Two places can say
@@ -15,7 +15,7 @@
 //! formoxus::types! {
 //!     /// The app's own types.
 //!     pub struct AppTypes;
-//!     Markdown => newtype String,
+//!     Markdown => newtype String, widget MarkdownWidget,
 //!     TimeLimit => field TimeLimitField,
 //! }
 //!
@@ -33,6 +33,9 @@
 //!    is `T`, built with `F::default()`. An entry takes no settings, so a
 //!    default for every `T`, such as a maximum length, goes in `F`'s
 //!    `Default`.
+//!
+//! Either may end with `, widget W`, the type's widget for every path of it
+//! (see [Widgets](#widgets)).
 //!
 //! No newtype is special, `#[facet(transparent)]` included: formoxus ignores
 //! it, and a `Markdown(String)` needs an entry like any other type of the
@@ -109,6 +112,11 @@
 //!    entry for it is refused. `F` must read the same
 //!    [`KIND`](crate::field::Field::KIND) as the field it replaces, because
 //!    the library's forms were checked against that one at compile time.
+//! 3. A `replace` may change the widget instead, `replace krate::T => widget
+//!    W`, or both, `=> field F, widget W`. What it does not name stays the
+//!    library's, and the kept part is checked against the changed one when
+//!    the app compiles: a new field under the library's widget, a new widget
+//!    over the library's field. A type gets one `replace` line.
 //!
 //! # Installing overrides
 //!
@@ -150,17 +158,38 @@
 //!
 //! # Widgets
 //!
-//! A leaf's widget is its path's `widget:`, or else its field's
-//! [`default_widget`](crate::field::Field::default_widget). A list cannot
-//! name a widget for a type yet. [`TypeRegistry::widget_for`] records one,
-//! but no form reads it.
+//! An entry that ends with `, widget W` gives its type a widget, written as
+//! `form!`'s `widget:` is: a built-in by name (`textarea`, `password`) or a
+//! widget type of the dev's own. It takes no props, since every form builds
+//! it with `Default`; a widget that differs from its default is a type of
+//! its own. It must render the entry's field, which is checked when the list
+//! compiles, and it is never a widget that renders a whole set.
+//!
+//! A leaf's widget is the first of:
+//!
+//! 1. the path's own `widget:` in `form!`;
+//! 2. the installed overrides' widget for the type;
+//! 3. the form's own list's widget for the type;
+//! 4. its field's [`default_widget`](crate::field::Field::default_widget).
+//!
+//! Only `widget:` stops the lookup. A path that names `field:` still gets its
+//! type's widget, so a `field:` of another `KIND` than the list's field needs
+//! a `widget:` beside it. Each part is looked up on its own: an override that
+//! replaces only a type's field keeps the library's widget.
+//!
+//! `form!` checks the list's widget against each path it names that has no
+//! `widget:`: that it renders the field `field:` names, and that it can show
+//! no value at an `Option`. A path the `form!` leaves out, a hand-built spec,
+//! and an installed widget meeting a library's form are checked when the form
+//! is built instead, with a panic naming the path and saying the widget came
+//! from the list.
 
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::sync::{Arc, OnceLock};
 
 use facet::{Facet, Peek, Shape};
-use formoxus_spec::FieldType;
+use formoxus_spec::{FieldType, FieldTypeSet};
 
 use crate::field::Field;
 use crate::nodes::NodeCtor;
@@ -312,11 +341,10 @@ impl TypeRegistry {
         });
     }
 
-    /// Records `widget` for `T`. **No form reads it yet**: a leaf's widget is
-    /// its path's `widget:` or its field's
-    /// [`default_widget`](crate::field::Field::default_widget). Once forms
-    /// read it, every path of type `T` will render with it unless the path
-    /// names a `widget:` of its own, whichever field the path ends up with.
+    /// Records `widget` for `T`: every path of type `T` renders with it
+    /// unless the path names a `widget:` of its own, whichever field the path
+    /// ends up with (see [Widgets](crate::type_registry#widgets)). What a `types!` entry's
+    /// `, widget W` writes.
     ///
     /// `T` is named because a widget does not say what type it renders. For
     /// a newtype it is the newtype, so `widget_for::<Markdown>` changes
@@ -361,8 +389,19 @@ impl TypeRegistry {
         Self::find(types, shape, |registered| registered.field.as_ref())
     }
 
-    /// The order itself, once, for every part of an entry: box 6's widget
-    /// lookup will be `find(types, shape, |r| r.widget.as_ref())`.
+    /// The widget a leaf of type `shape` gets when its path names none, in
+    /// the same order as [`field_in`](Self::field_in). `None` when no list
+    /// gives the type one, and the field's `default_widget` is used.
+    pub(crate) fn widget_in(
+        types: Option<&'static TypeRegistry>,
+        shape: &Shape,
+    ) -> Option<&'static AnyWidget> {
+        Self::find(types, shape, |r| r.widget.as_ref())
+    }
+
+    /// The order itself, once, for every part of an entry. Each part falls
+    /// through on its own, so an installed override that names only a field
+    /// leaves the widget to the form's list (decision AY).
     fn find<T>(
         types: Option<&'static TypeRegistry>,
         shape: &Shape,
@@ -433,6 +472,14 @@ pub trait FieldFor<V> {
 #[doc(hidden)]
 pub trait TypeKinds {
     const KINDS: &'static [(&'static Shape, FieldType)];
+
+    /// Every type the list gives a widget, with that widget's
+    /// [`ACCEPTS`](crate::widgets::LeafWidget::ACCEPTS),
+    /// [`ACCEPTS_OPTIONAL`](crate::widgets::LeafWidget::ACCEPTS_OPTIONAL) and
+    /// [`TAKES_CHOICES`](crate::widgets::LeafWidget::TAKES_CHOICES): what
+    /// `form!` checks a path with no `widget:` against (decision BA), as data
+    /// for the reason `KINDS` is.
+    const WIDGETS: &'static [(&'static Shape, FieldTypeSet, bool, bool)];
 }
 
 /// Whether `shape` is one of the built-in types: `String`, `bool`, and the

@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: the widget the `types!` list gives `note`'s type cannot render the field `field:` names: its `KIND` is not one that widget accepts. Give `note` a `widget:` that renders this field, or name a field the list's widget renders
+  --> tests/ui/form_field_beside_a_listed_widget_cannot_render.rs:48:64
+   |
+48 |     let _ = empty_form::<Memo>(form! { Memo { note => { field: NoteNumber } } });
+   |                                                                ^^^^^^^^^^ evaluation of `main::_` failed here

@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `flag` is an `Option`, and the widget the `types!` list gives its type cannot render an optional field: give `flag` a `widget:` that can, such as `select`, or list a widget for the type that can
+  --> tests/ui/form_listed_widget_on_an_option.rs:23:55
+   |
+23 |     let _ = empty_form::<Settings>(form! { Settings { flag? => { label: "Flag" } } });
+   |                                                       ^^^^ evaluation of `main::_` failed here

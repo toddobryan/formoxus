@@ -22,14 +22,15 @@
 //!    process, so every test in this group calls it first and reads only the
 //!    fixture's `Stamp` and `Seal`, which nothing else in the suite builds.
 
-use super::{across_the_wire_with, install_overrides, panic_message};
+use super::{FORM_ID, across_the_wire_with, install_overrides, panic_message, render_to_html};
+use dioxus::prelude::{Element, component};
 use facet::Facet;
 use formoxus::attrs::FieldType;
 use formoxus::error::ValidationMessage;
 use formoxus::field::Field;
 use formoxus::prelude::*;
 use formoxus::widgets::{AnyWidget, TextInput};
-use formoxus_fixture_lib::{Badge, Card, Seal, SealedCard, Stamp};
+use formoxus_fixture_lib::{Badge, Card, Crest, Seal, SealedCard, Stamp};
 use googletest::prelude::*;
 use std::collections::HashSet;
 
@@ -612,6 +613,7 @@ fn card() -> Card {
         badge: Badge("gold".to_string()),
         stamp: Stamp("ink".to_string()),
         pinned: Stamp("wax".to_string()),
+        crest: Crest("lion".to_string()),
     }
 }
 
@@ -623,7 +625,13 @@ fn a_librarys_form_brings_its_own_types() {
     expect_that!(value_at(&form, "badge"), some(eq("gold")));
     expect_that!(
         paths_of(&form),
-        elements_are![eq("title"), eq("badge"), eq("stamp"), eq("pinned")]
+        elements_are![
+            eq("title"),
+            eq("badge"),
+            eq("stamp"),
+            eq("pinned"),
+            eq("crest")
+        ]
     );
 }
 
@@ -660,8 +668,8 @@ fn a_list_that_includes_a_library_reads_its_types() {
 
 // The fixture gives `Crest` a `textarea`. A `replace` may change the field,
 // the widget, or both (decision AY, amended). Neither list is installed;
-// these check what each list registers. Which widget a form then renders is
-// box 6.3's, and its tests are 6.5's.
+// these check what each list registers. What an installed `replace` does to a
+// library's form is under Overrides.
 formoxus::types! {
     struct CrestWidgetReplaced;
     include formoxus_fixture_lib::FixtureTypes;
@@ -708,6 +716,29 @@ impl Field for LoudStamp {
 
     fn parse(&self, raw: &str) -> Result<Stamp, ValidationMessage> {
         Ok(Stamp(raw.to_lowercase()))
+    }
+
+    fn default_widget(&self, _optional: bool) -> AnyWidget {
+        TextInput.into()
+    }
+}
+
+/// The suite's override for the fixture's `Crest`, its field alone: upper
+/// case out, lower case in.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct LoudCrest;
+
+impl Field for LoudCrest {
+    type Value = Crest;
+    type Context = ();
+    const KIND: FieldType = FieldType::Text;
+
+    fn format(&self, value: &Crest) -> String {
+        value.0.to_uppercase()
+    }
+
+    fn parse(&self, raw: &str) -> Result<Crest, ValidationMessage> {
+        Ok(Crest(raw.to_lowercase()))
     }
 
     fn default_widget(&self, _optional: bool) -> AnyWidget {
@@ -788,6 +819,71 @@ fn an_entry_that_is_not_a_replace_is_not_installed() {
     };
     let form = form_for(&sealed, formoxus_fixture_lib::forms::sealed::card());
     expect_that!(value_at(&form, "seal"), some(eq("wax")));
+}
+
+/// The library's card, with the overrides installed, as an app's page would
+/// render it.
+#[component]
+fn InstalledCard() -> Element {
+    use_form(|| form_for(&card(), formoxus_fixture_lib::forms::card())).render(using_fns! {})
+}
+
+fn installed_card_html() -> String {
+    install_overrides();
+    render_to_html(InstalledCard)
+}
+
+/// A `replace` with a widget reaches a library's form, on a path the form
+/// left to the types: `stamp` is the app's `textarea`, holding the app's
+/// field's text.
+#[gtest]
+fn an_installed_widget_reaches_a_librarys_form() {
+    let html = installed_card_html();
+    expect_that!(
+        html,
+        contains_regex(format!(
+            r#"<textarea [^>]*id="{FORM_ID}-stamp"[^>]*>INK</textarea>"#
+        ))
+    );
+}
+
+/// Only `widget:` stops the widget lookup (decision AZ): `pinned` names its
+/// own field in the library's form, so the app's field never reaches it, but
+/// the app's widget does.
+#[gtest]
+fn an_installed_widget_reaches_a_path_that_names_only_a_field() {
+    let html = installed_card_html();
+    expect_that!(
+        html,
+        contains_regex(format!(
+            r#"<textarea [^>]*id="{FORM_ID}-pinned"[^>]*>pinned:wax</textarea>"#
+        ))
+    );
+}
+
+/// A `replace` of the field alone keeps the library's widget (decision AY,
+/// amended): the installed list holds no widget for `Crest`, so the lookup
+/// falls through to the library's list and its `textarea`.
+#[gtest]
+fn an_installed_field_alone_keeps_the_librarys_widget() {
+    let html = installed_card_html();
+    expect_that!(
+        html,
+        contains_regex(format!(
+            r#"<textarea [^>]*id="{FORM_ID}-crest"[^>]*>LION</textarea>"#
+        ))
+    );
+}
+
+/// The control: a type the app did not replace keeps the library's widget,
+/// here its field's default, a text input.
+#[gtest]
+fn an_installed_widget_leaves_other_types_alone() {
+    let html = installed_card_html();
+    expect_that!(
+        html,
+        contains_regex(format!(r#"<input [^>]*type="text" id="{FORM_ID}-badge""#))
+    );
 }
 
 /// One process, one install: a second is refused (decision M).

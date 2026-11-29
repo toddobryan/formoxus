@@ -14,9 +14,11 @@
 //!    compile time through `FormoxusTypes`.
 //! 2. **A path declares its field**, `field: X` in `form!`. It beats the
 //!    list: a path is more specific than a type (decision H).
-//! 3. **A type's widget**, section 3. Box 6 redesigns it as a `types!` entry,
-//!    so its tests are ignored until then (decision AH), with their bodies
-//!    as box 5.2 wrote them.
+//! 3. **The crate lists a type's widget**, `Note => newtype String, widget
+//!    NoteWidget`, section 3 (decision AX). It reaches every path of the type
+//!    with no `widget:`, a path's `field:` included (AZ). Box 6 built it;
+//!    until then these tests were ignored (AH), with their bodies as box 5.2
+//!    wrote them.
 //!
 //! Section 5 is a value chosen from a list known only at run time: a
 //! `ChoiceField` of the dev's own, over `Ref<Question>` (decisions AS to AW).
@@ -58,6 +60,7 @@ formoxus::types! {
     Note => newtype String, widget NoteWidget,
     Remark => newtype String,
     Secret => newtype String, widget password,
+    Flag => newtype bool, widget checkbox,
     Ref<Question> => field RefField<Question>,
 }
 use CustomTypes as FormoxusTypes;
@@ -621,6 +624,25 @@ fn registering_the_field_after_a_widget_it_cannot_use_panics_too() {
     );
 }
 
+/// A widget that takes its field through choices renders a `ChoiceField`
+/// whatever its `KIND` (decision AU.2), as `types!` already allows at compile
+/// time: the fixture's `Grade => field GradeChoice, widget select`. The
+/// registry's own check asks only the `KIND`, so building that list panics.
+#[gtest]
+#[ignore = "bug, found 2026-11-29: `widget_for` and `field_for` ignore `HAS_CHOICES`"]
+fn a_chooser_over_a_choice_field_registers() {
+    let _ = formoxus_fixture_lib::GradeTypes::registry();
+}
+
+/// The same, in the other order: `field_for` after the widget.
+#[gtest]
+#[ignore = "bug, found 2026-11-29: `widget_for` and `field_for` ignore `HAS_CHOICES`"]
+fn a_choice_field_registers_under_a_chooser_given_first() {
+    let _ = TypeRegistry::new()
+        .widget_for::<formoxus_fixture_lib::Grade>(formoxus::widgets::Select)
+        .field_for(formoxus_fixture_lib::GradeChoice::default());
+}
+
 /// Decision B (2026-11-26): a type registered twice is a mistake, and a
 /// silent replacement would hide which registration won.
 #[gtest]
@@ -702,7 +724,6 @@ fn TopicCourse() -> Element {
 /// Decision H's order among the two the registry holds: the type's widget
 /// beats its field's `default_widget`.
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn the_registered_widget_beats_the_registered_fields_default_widget() {
     let html = render_to_html(TopicCourse);
     expect_that!(html, contains_regex(r#"<textarea [^>]*name="topic""#));
@@ -1049,11 +1070,11 @@ fn a_named_field_on_an_option_is_none_when_empty_and_some_when_filled() {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-// 3. A type's widget, named once by the app: `TypeRegistry::widget_for`
+// 3. A type's widget, named once in the list: `, widget W` in `types!`
 // ═════════════════════════════════════════════════════════════════════════
 
-/// apcsp's `Markdown`: a newtype over its text, listed as
-/// `Note => newtype String`, and given a widget. Every form had to give it
+/// apcsp's `Markdown`: a newtype over its text, listed as `Note => newtype
+/// String, widget NoteWidget`. Before box 6, every form had to give it
 /// `widget: MarkdownWidget` by hand.
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Note(String);
@@ -1104,8 +1125,8 @@ fn RegisteredJournal() -> Element {
     .render(using_fns! {})
 }
 
-/// The control: a newtype registered with a field but NO widget. `Note` has
-/// a widget for the whole process, so this needs a type of its own.
+/// The control: a newtype listed with a field but NO widget. `Note` has a
+/// widget in the list, so this needs a type of its own.
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Remark(String);
 
@@ -1140,7 +1161,6 @@ fn without_a_registered_widget_a_newtype_renders_its_inner_fields_widget() {
 }
 
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn the_registered_widget_for_a_type_renders_every_field_of_that_type() {
     // No `widget:` anywhere: on a field, on each list item (met by `Shape`
     // alone), and through an `Option`.
@@ -1156,7 +1176,6 @@ fn the_registered_widget_for_a_type_renders_every_field_of_that_type() {
 }
 
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn the_registered_widget_for_a_type_leaves_other_types_alone() {
     let html = render_to_html(RegisteredJournal);
     expect_that!(
@@ -1168,9 +1187,9 @@ fn the_registered_widget_for_a_type_leaves_other_types_alone() {
 }
 
 /// No component provides anything and the `VirtualDom` has no root context:
-/// the registry is process-wide, not a Dioxus context (decision M).
+/// the widget comes with the form's list, through its spec, not a Dioxus
+/// context (decision M).
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn the_registered_widget_needs_no_context() {
     let mut dom = VirtualDom::new(RegisteredJournal);
     dom.rebuild_in_place();
@@ -1190,7 +1209,6 @@ fn JournalWithATextareaEntry() -> Element {
 }
 
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn a_widget_on_the_path_overrides_the_registered_widget_for_its_type() {
     let html = render_to_html(JournalWithATextareaEntry);
     expect_that!(html, contains_regex(r#"<textarea [^>]*name="entry""#));
@@ -1204,7 +1222,7 @@ fn a_widget_on_the_path_overrides_the_registered_widget_for_its_type() {
 
 // ── Chosen at build, so the server agrees (decision P) ───────────────────
 
-/// Registered as a newtype over `String` and with `PasswordInput`. A password
+/// Listed as a newtype over `String`, with `widget password`. A password
 /// is not trimmed, since a space is part of the secret, and that is read off
 /// the widget.
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -1223,7 +1241,6 @@ fn EmptyLogin() -> Element {
 }
 
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn a_registered_password_widget_renders_as_a_password_input() {
     let html = render_to_html(EmptyLogin);
     expect_that!(
@@ -1236,7 +1253,6 @@ fn a_registered_password_widget_renders_as_a_password_input() {
 /// with the same widget, so it does not trim the password either, while the
 /// plain text beside it is trimmed as usual.
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn a_registered_password_widget_is_not_trimmed_on_the_server() {
     let accepted = Submission::<Login>::accept(
         FormSpec::default().with_types(CustomTypes::registry()),
@@ -1297,11 +1313,168 @@ fn RegisteredMemo() -> Element {
 /// default with nothing registered is section 2's
 /// `a_named_field_renders_its_own_default_widget`.)
 #[gtest]
-#[ignore = "box 6: widget entries in types!"]
 fn the_registered_widget_for_a_type_beats_a_named_fields_default_widget() {
     let html = render_to_html(RegisteredMemo);
     expect_that!(html, contains_substring(r#"data-path="body""#));
     expect_that!(html, not(contains_substring("<textarea")));
+}
+
+// ── A set's draft (6.3, trap 1) ──────────────────────────────────────────
+
+/// A `Vec<Note>` written with `set`: its items are shown as text, but the
+/// draft a new one is typed into is a leaf of the item type, so it gets the
+/// item type's widget from the list, as any `Note` path does.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Scrapbook {
+    clippings: Vec<Note>,
+}
+
+fn by_text(a: &Note, b: &Note) -> std::cmp::Ordering {
+    a.0.cmp(&b.0)
+}
+
+#[component]
+fn ScrapbookForm() -> Element {
+    use_form(|| {
+        form_for(
+            &Scrapbook {
+                clippings: vec![Note("one".to_string())],
+            },
+            form! { Scrapbook { clippings => { set, sort_by: by_text } } },
+        )
+    })
+    .render(using_fns! {})
+}
+
+#[gtest]
+fn a_sets_draft_renders_with_its_item_types_widget() {
+    let html = render_to_html(ScrapbookForm);
+    expect_that!(
+        html,
+        contains_regex(format!(
+            r#"<div id="{FORM_ID}-clippings-draft"><div class="note-widget""#
+        ))
+    );
+}
+
+// ── Refused at build, saying where the widget came from (6.3.3, BA) ──────
+//
+// `form!` checks a list's widget against each path it names, at compile time
+// (6.4, the `form_listed_widget_*` goldens). A hand-built spec, or a path the
+// `form!` leaves out, meets the build-time checks instead, and their message
+// names the list, not a `widget:` the dev never wrote.
+
+/// A newtype over `bool` with a `checkbox`, which cannot show no value.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Flag(bool);
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Prefs {
+    flag: Option<Flag>,
+}
+
+#[gtest]
+fn a_listed_widget_that_cannot_be_blank_at_an_option_panics_naming_the_list() {
+    let message = panic_message(|| {
+        let _ = empty_form::<Prefs>(FormSpec::default().with_types(CustomTypes::registry()));
+    });
+    expect_that!(
+        message,
+        all![
+            starts_with("flag: "),
+            contains_substring("`checkbox`, which the `types!` list gives `Flag`"),
+            contains_substring("cannot render an `Option`"),
+            contains_substring("Give this path a `widget:`"),
+        ]
+    );
+}
+
+/// `Topic` as a number: `Topic`'s list widget, a `textarea`, renders text.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct TopicNumber;
+
+impl Field for TopicNumber {
+    type Value = Topic;
+    type Context = ();
+    const KIND: FieldType = FieldType::Int;
+
+    fn parse(&self, raw: &str) -> std::result::Result<Topic, ValidationMessage> {
+        Ok(Topic(raw.to_string()))
+    }
+
+    fn format(&self, topic: &Topic) -> String {
+        topic.0.clone()
+    }
+
+    fn default_widget(&self, _optional: bool) -> AnyWidget {
+        NumberInput.into()
+    }
+}
+
+/// A hand-built path's field keeps its type's list widget (AZ), and the
+/// build refuses the pair, naming the list.
+#[gtest]
+fn a_listed_widget_that_cannot_render_a_hand_built_field_panics_naming_the_list() {
+    let message = panic_message(|| {
+        let _ = empty_form::<Course>(
+            FormSpec::default()
+                .with_types(CustomTypes::registry())
+                .with_node(
+                    &path!(Course.topic),
+                    formoxus::nodes::NodeCtor::new(|args| Box::new(args.node(TopicNumber))),
+                ),
+        );
+    });
+    expect_that!(
+        message,
+        all![
+            starts_with("topic: "),
+            contains_substring("`textarea`, which the `types!` list gives `Topic`"),
+            contains_substring("reads Int"),
+            contains_substring("Give this path a `widget:`"),
+        ]
+    );
+}
+
+/// `Remark` as a number, whose own default widget renders only text: the
+/// field's mistake, which the message says rather than blaming the form.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct BrokenRemark;
+
+impl Field for BrokenRemark {
+    type Value = Remark;
+    type Context = ();
+    const KIND: FieldType = FieldType::Int;
+
+    fn parse(&self, raw: &str) -> std::result::Result<Remark, ValidationMessage> {
+        Ok(Remark(raw.to_string()))
+    }
+
+    fn format(&self, remark: &Remark) -> String {
+        remark.0.clone()
+    }
+
+    fn default_widget(&self, _optional: bool) -> AnyWidget {
+        Textarea.into()
+    }
+}
+
+#[gtest]
+fn a_fields_default_widget_that_cannot_render_it_panics_blaming_the_field() {
+    let message = panic_message(|| {
+        let _ = empty_form::<Diary>(FormSpec::default().with_node(
+            &path!(Diary.entry),
+            formoxus::nodes::NodeCtor::new(|args| Box::new(args.node(BrokenRemark))),
+        ));
+    });
+    expect_that!(
+        message,
+        all![
+            starts_with("entry: "),
+            contains_substring("BrokenRemark`'s own `default_widget`, `textarea`"),
+            contains_substring("not in the form"),
+        ]
+    );
 }
 
 // ═════════════════════════════════════════════════════════════════════════

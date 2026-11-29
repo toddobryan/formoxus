@@ -19,6 +19,7 @@ use crate::nodes::{Drafts, FieldValidator, FilesByPath, Shown};
 use crate::nodes::{Edit, Node, NodeContext, RawValue, SpecsByPath, ValuesByPath, default_label};
 use crate::path::NodePath;
 use crate::stores::ErrorsByPath;
+use crate::type_registry::TypeRegistry;
 use crate::widgets::widget_props::WidgetProps;
 use crate::widgets::{AnyWidget, CheckboxInput, Widget};
 
@@ -39,6 +40,7 @@ pub struct LeafArgs<'a> {
     /// The type the walk is building at this path, which the field's `Value` must be.
     pub shape: &'static Shape,
     pub(crate) errors: &'a mut ErrorsByPath,
+    pub(crate) types: Option<&'static TypeRegistry>,
 }
 
 impl LeafArgs<'_> {
@@ -68,6 +70,15 @@ impl LeafArgs<'_> {
                 .insert(self.path.clone(), vec![saved_choice_gone()]);
         }
 
+        let (widget, from) = spec
+            .and_then(|s| s.widget.clone())
+            .map(|w| (w, WidgetFrom::Path))
+            .or_else(|| {
+                TypeRegistry::widget_in(self.types, self.shape)
+                    .map(|w| (w.clone(), WidgetFrom::Registry))
+            })
+            .unwrap_or_else(|| (field.default_widget(self.optional), WidgetFrom::Default));
+
         let mut node = FieldNode {
             name: self.name.to_string(),
             label: spec.and_then(|s| s.label.clone()),
@@ -75,39 +86,28 @@ impl LeafArgs<'_> {
             validator: spec.and_then(|s| s.validator.clone()),
             optional: self.optional,
             attrs: spec.map(|s| s.attrs.clone()).unwrap_or_default(),
-            widget: spec
-                .and_then(|s| s.widget.clone())
-                .unwrap_or_else(|| field.default_widget(self.optional)),
+            widget: widget.clone(),
             value,
             field,
         };
         // `form!`'s `renders`, `optional_is_okay` and `applies`, at build time, so a hand-built
         // spec gets the refusal `form!` gives at compile time, for every leaf,
-        // built-in or listed. Through `form!` neither can fire: the compiler
-        // already judged every path it names, against the same list.
-        let widget = &node.widget;
+        // built-in or listed. Through `form!` they fire only for a list's
+        // widget the compiler could not see at the path: a path the `form!`
+        // leaves out, or an installed widget meeting a library's form (AB.9).
+        // Each message says where the widget came from, so a dev is not sent
+        // looking for a `widget:` that is not there.
         assert!(
             widget.accepts().contains(F::KIND) || (widget.takes_choices() && F::HAS_CHOICES),
-            "{}: the widget `{}` cannot render a `{}`, whose field reads {:?}. Give this path \
-             a widget that renders {:?}, or give `{}` a field that reads what `{}` renders",
-            self.path,
-            widget.name(),
-            self.shape,
-            F::KIND,
-            F::KIND,
-            self.shape,
-            widget.name(),
+            "{}",
+            from.cannot_render::<F>(self.path, &widget, self.shape),
         );
         // `optional` is true only for an `Option`'s inside, which is what a
         // widget must be able to leave blank.
         assert!(
             !self.optional || widget.accepts_optional(),
-            "{}: the widget `{}` cannot render an `Option`, since it has no way to show \
-             no value. Give this path a widget that can, such as `select`, whose blank \
-             option is one, or make the field a `{}` rather than an `Option`",
-            self.path,
-            widget.name(),
-            self.shape,
+            "{}",
+            from.cannot_be_blank::<F>(self.path, &widget, self.shape),
         );
         // The spec's own attributes only: the field's (`widget_attrs`) are its
         // own to get right.
@@ -139,6 +139,78 @@ impl LeafArgs<'_> {
             }
         }
         node
+    }
+}
+
+/// Where a leaf's widget came from, in `LeafArgs::node`'s order: what its
+/// refusals say, since the fix differs for each.
+#[derive(Debug, Clone, PartialEq)]
+enum WidgetFrom {
+    /// The path's own `widget:`.
+    Path,
+    /// The type's entry in a `types!` list, installed or the form's own.
+    Registry,
+    /// The field's own `default_widget`.
+    Default,
+}
+
+impl WidgetFrom {
+    /// Why `widget` cannot render `F` at `path`, a value of type `shape`.
+    fn cannot_render<F: Field>(
+        &self,
+        path: &NodePath,
+        widget: &AnyWidget,
+        shape: &Shape,
+    ) -> String {
+        let (name, kind) = (widget.name(), F::KIND);
+        match self {
+            WidgetFrom::Path => format!(
+                "{path}: the widget `{name}` cannot render a `{shape}`, whose field reads \
+                 {kind:?}. Give this path a widget that renders {kind:?}, or give `{shape}` a \
+                 field that reads what `{name}` renders"
+            ),
+            WidgetFrom::Registry => format!(
+                "{path}: the widget `{name}`, which the `types!` list gives `{shape}`, cannot \
+                 render this path's field, which reads {kind:?}. Give this path a `widget:` \
+                 that renders {kind:?}, or a field that reads what `{name}` renders"
+            ),
+            WidgetFrom::Default => format!(
+                "{path}: `{field}`'s own `default_widget`, `{name}`, cannot render the field, \
+                 which reads {kind:?}. That is a mistake in `{field}`, not in the form: its \
+                 `default_widget` must return a widget that renders its `KIND`",
+                field = std::any::type_name::<F>(),
+            ),
+        }
+    }
+
+    /// Why `widget` cannot render the `Option` at `path`, around a `shape`.
+    fn cannot_be_blank<F: Field>(
+        &self,
+        path: &NodePath,
+        widget: &AnyWidget,
+        shape: &Shape,
+    ) -> String {
+        let name = widget.name();
+        match self {
+            WidgetFrom::Path => format!(
+                "{path}: the widget `{name}` cannot render an `Option`, since it has no way to \
+                 show no value. Give this path a widget that can, such as `select`, whose \
+                 blank option is one, or make the field a `{shape}` rather than an `Option`"
+            ),
+            WidgetFrom::Registry => format!(
+                "{path}: the widget `{name}`, which the `types!` list gives `{shape}`, cannot \
+                 render an `Option`, since it has no way to show no value. Give this path a \
+                 `widget:` that can, such as `select`, whose blank option is one, or make the \
+                 field a `{shape}` rather than an `Option`"
+            ),
+            WidgetFrom::Default => format!(
+                "{path}: `{field}`'s own `default_widget(true)`, `{name}`, cannot render an \
+                 `Option`. That is a mistake in `{field}`, not in the form: asked for an \
+                 optional field's widget, it must return one that can show no value, such as \
+                 `select`",
+                field = std::any::type_name::<F>(),
+            ),
+        }
     }
 }
 
@@ -505,6 +577,7 @@ impl<F: Field> Node for FieldNode<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::AnyWidget;
     use crate::{
         fields::{BoolField, NumberField, StringField},
         widgets::Select,

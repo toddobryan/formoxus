@@ -1600,7 +1600,7 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        offer is refused; and, with the server's list changed between load
        and submit, sees AW.2's message.
 
-- [ ] **6.** (Todd; Claude for 6.5) The per-type widget, chosen at build
+- [ ] **6.** (Todd; Claude for 6.1, 6.2, 6.4's macros and 6.5) The per-type widget, chosen at build
       (P), as an entry in `types!` (AB.10.7). Rewritten 2026-11-28 by
       Claude, when the old box had only the folded 6.1 and the lookup, and
       nothing said what a widget entry is. Decisions AX to BA, decided by
@@ -1608,10 +1608,9 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
       render-time version of 2026-11-24 is in `a8463e0`, and the 6.1 that AM
       folded in is in `ff71ef6`.
 
-      What exists today: `TypeRegistry::widget_for` records a widget per
-      type and checks it against the type's field, and `Registered` has a
-      `widget` slot, but no form reads it, and `types!` cannot write one.
-      The 8 tests of `custom_fields.rs` section 3 are ignored (AH).
+      **6.1 to 6.5 DONE 2026-11-29**: `types!` takes `, widget W`, every
+      form reads it, and `form!` checks it per path. Open: 6.6, a bug in
+      the registry's own widget check that 6.5's tests found.
 
   - [x] **6.1** (Claude, at Todd's request: the macros are Claude's)
     **`types!` takes `, widget W` (AX).** **DONE 2026-11-28.** As written
@@ -1688,7 +1687,10 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
     its field through choices, and the fixture has no `ChoiceField`. That
     test can wait for 6.5.
 
-  - [ ] **6.3** (Todd) **Choose in `LeafArgs::node`.** `spec.widget`, else
+  - [x] **6.3** (Todd) **Done 2026-11-29.** The chain returns the widget
+    and a private `WidgetFrom` (`Path`, `Registry`, `Default`), which the
+    two build-time messages read; `FieldNode::widget` stays an `AnyWidget`.
+    The messages are Claude's, in 6.5. **Choose in `LeafArgs::node`.** `spec.widget`, else
     the type's widget for `self.shape` (the path's own type: `Note` for a
     `field: NoteField` on a `Note`) through AB.6's order, else
     `field.default_widget(self.optional)`.
@@ -1727,7 +1729,20 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        nothing more written. `a_registered_password_widget_is_not_trimmed_on_the_server`
        pins it.
 
-  - [ ] **6.4** (Todd) **The compile-time check of a list's widget
+  - [x] **6.4** (Todd started; Claude, 2026-11-29) **Done.** Todd added
+    `WIDGETS` to `TypeKinds`; Claude wrote the rest: `types!` writes one
+    row per type with a widget, whichever line gave it (own entry, an
+    included one not replaced, a `replace`); `field_kind` gained
+    `listed_widget_renders` and `listed_widget_is_optional_okay`; `form!`'s
+    `FieldBody::listed_widget_checks` writes them for each path with no
+    `widget:`. What it cannot reach, by design: **a path the `form!` does
+    not name** (a const fn cannot walk the model's fields, so only the
+    build-time check sees it), and **`field:` given a local**
+    (`field: spy`, which a `const _` cannot name; `NamedField::is_a_local`
+    skips it). No `choices:` check: a listed type takes none (AT). A cost:
+    a `field:` that is not a `Field` now reports "is not a formoxus
+    `Field`" twice at the same caret (`form_field_not_a_field.stderr`),
+    since the new check reads its `KIND` too. **The compile-time check of a list's widget
     against each path (BA).** `TypeKinds` gains `const
     WIDGETS: &'static [(&'static Shape, FieldTypeSet, bool, bool)]` (shape,
     `ACCEPTS`, `ACCEPTS_OPTIONAL`, `TAKES_CHOICES`), written by `types!`
@@ -1740,8 +1755,18 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
     library form meeting an installed widget (AB.9's fourth row), which no
     compile-time check can see.
 
-  - [ ] **6.5** (Claude) **Tests, goldens and docs**, once 6.1 to 6.3 have
-    landed.
+  - [x] **6.5** (Claude) **Done 2026-11-29.** As listed, except item 2's
+    "a `replace` with none takes the library's widget away", which amended
+    AY retired: in its place, a field-only `replace` keeps the library's
+    widget at the library's form. The fixture's `Card` gained `crest`, the
+    suite's overrides give `Stamp` a `textarea` and replace `Crest`'s field
+    alone, and the fixture gained `GradeTypes` (`Grade => field
+    GradeChoice, widget select`) for the AY.2 golden
+    `types_replace_field_under_a_choice_widget`. The 6.4 goldens are
+    `form_field_beside_a_listed_widget_cannot_render` and
+    `form_listed_widget_on_an_option`. A replayed built-in widget is now
+    named as the library wrote it (`select`, not `Select`). **Tests,
+    goldens and docs**, once 6.1 to 6.3 have landed.
 
     1. `CustomTypes` gains the widgets section 3 wants: `Note => newtype
        String, widget NoteWidget`, `Secret => newtype String, widget
@@ -1766,6 +1791,21 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        `formoxus-macros/src/types.rs` and on the `types!` macro itself, and
        the build-time messages of 6.3.3. Memory: the type-registry note and
        the handoff.
+
+  - [ ] **6.6** (Todd) **The registry's widget check ignores choices.
+    Found 2026-11-29 by 6.5.** `TypeRegistry::widget_for` asserts
+    `widget.accepts().contains(field_type)`, and `add_to_registry`'s
+    mirror for a field registered after its widget does the same. Neither
+    asks `TAKES_CHOICES && HAS_CHOICES`, which `types!` (AM), `form!` and
+    `LeafArgs::node` all allow (AU.2). So `Grade => field GradeChoice,
+    widget select` compiles and then panics the first time the list is
+    built: "`Grade`'s widget, `select`, cannot render its field, which
+    reads Text". The fix: `FieldInfo` keeps `F::HAS_CHOICES` beside
+    `field_type`, and both asserts use the same rule as `node`. Pinned by
+    two ignored tests in `custom_fields.rs`,
+    `a_chooser_over_a_choice_field_registers` and
+    `a_choice_field_registers_under_a_chooser_given_first`; un-ignore them,
+    and the fixture's `GradeTypes` can then join `FixtureTypes`.
 
 - [ ] **7.** (Claude) Everything compiles and passes: suite, examples, e2e. A
       gallery example and an e2e pair (a time limit typed as `1h15m` that

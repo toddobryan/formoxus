@@ -94,7 +94,8 @@ pub fn path(input: TokenStream) -> TokenStream {
 
 /// `types! { pub struct AppTypes; include lib::LibTypes; T => newtype V, … }`:
 /// one list of a crate's types, which `form!` reads at compile time through
-/// the `FormoxusTypes` in scope and each form carries at run time. See
+/// the `FormoxusTypes` in scope and each form carries at run time. An entry
+/// may end with `, widget W`, its type's widget. See
 /// `formoxus::type_registry` for what a list is and what wins.
 #[proc_macro]
 pub fn types(input: TokenStream) -> TokenStream {

@@ -431,6 +431,7 @@ pub(crate) fn node_for_shape(
         spec,
         shape,
         errors,
+        types: walk.types,
     };
     if let Ok(option_def) = shape.def.into_option() {
         return option_node(option_def, name, peek, walk, prefix, errors);

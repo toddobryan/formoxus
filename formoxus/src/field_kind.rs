@@ -27,7 +27,7 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 
 use facet::{Def, Facet, Shape, StructKind, Type, UserType};
-use formoxus_spec::{Attr, FieldType, HtmlElement};
+use formoxus_spec::{Attr, FieldType, FieldTypeSet, HtmlElement};
 
 use crate::field::Field;
 use crate::fields::{IntoChoice, ScalarChoices};
@@ -772,6 +772,64 @@ pub const fn is_optional(shape: &Shape) -> bool {
 /// checkbox or a radio group on an `Option<_>` is refused at compile time.
 pub const fn optional_is_okay<LW: LeafWidget>(shape: &Shape) -> bool {
     !is_optional(shape) || LW::ACCEPTS_OPTIONAL
+}
+
+/// One row of a list's
+/// [`TypeKinds::WIDGETS`](crate::type_registry::TypeKinds::WIDGETS): a type,
+/// then its widget's [`LeafWidget::ACCEPTS`], [`LeafWidget::ACCEPTS_OPTIONAL`]
+/// and [`LeafWidget::TAKES_CHOICES`].
+type ListedWidget<'a> = (&'a Shape, FieldTypeSet, bool, bool);
+
+/// The row for `shape`'s type, `Option` peeled, or `None` when the list gives
+/// the type no widget.
+const fn listed_widget<'a>(
+    widgets: &'a [ListedWidget<'a>],
+    shape: &Shape,
+) -> Option<&'a ListedWidget<'a>> {
+    let shape = match &shape.def {
+        Def::Option(option) => option.t,
+        _ => shape,
+    };
+    let mut i = 0;
+    while i < widgets.len() {
+        if same_type(widgets[i].0, shape) {
+            return Some(&widgets[i]);
+        }
+        i += 1;
+    }
+    None
+}
+
+// The checks of a list's widget against one path (decision BA). A path with
+// no `widget:` still gets its type's widget from the list, whatever else it
+// names (AZ), and the list could not see the path when it judged the widget
+// against its own field. `widgets` is the list's `TypeKinds::WIDGETS`; each is
+// `true` for a type the list gives no widget.
+
+/// Whether the list's widget for this path's type renders the field `field:`
+/// names: its `KIND` in the widget's `ACCEPTS`, or choices the field offers to
+/// a widget that takes them.
+pub const fn listed_widget_renders(
+    widgets: &[ListedWidget<'_>],
+    shape: &Shape,
+    kind: FieldType,
+    has_choices: bool,
+) -> bool {
+    match listed_widget(widgets, shape) {
+        Some(&(_, accepts, _, takes_choices)) => {
+            accepts.contains(kind) || (takes_choices && has_choices)
+        }
+        None => true,
+    }
+}
+
+/// Whether the list's widget for this path's type can render it as far as
+/// optionality goes: [`optional_is_okay`], for a widget known only by its row.
+pub const fn listed_widget_is_optional_okay(widgets: &[ListedWidget<'_>], shape: &Shape) -> bool {
+    match listed_widget(widgets, shape) {
+        Some(&(_, _, accepts_optional, _)) => !is_optional(shape) || accepts_optional,
+        None => true,
+    }
 }
 
 pub const fn is_enum(kinds: &[(&Shape, FieldType)], shape: &Shape) -> bool {

@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `formoxus_fixture_lib::Grade`'s widget in the included list, `select`, cannot render the field this `replace` gives it. Replace the widget too, on the same line: `replace formoxus_fixture_lib::Grade => field YourField, widget YourWidget`
+  --> tests/ui/types_replace_field_under_a_choice_widget.rs:35:35
+   |
+35 |     replace formoxus_fixture_lib::Grade => field TypedGrade,
+   |                                   ^^^^^ evaluation of `_` failed here

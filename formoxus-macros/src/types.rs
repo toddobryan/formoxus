@@ -44,7 +44,8 @@ use syn::{
     Visibility, braced, bracketed, parenthesized,
 };
 
-use crate::form::widget::{WidgetKind, WidgetRef, takes_choices};
+use crate::form::widget::{WidgetKind, WidgetRef, builtin_type, takes_choices};
+use formoxus_spec::WidgetName;
 
 /// The built-in types, each with its field. Every list gets a `FieldFor`
 /// impl for each, and no list can replace one (decision AF).
@@ -147,8 +148,17 @@ struct Included {
 }
 
 impl Included {
-    /// The widget as a message names it: its type's last segment.
+    /// The widget as a message names it: a built-in by the name the library
+    /// wrote (`select`, not the `Select` its replay carries), any other by
+    /// its type's last segment.
     fn widget_written(&self) -> String {
+        let written = self.widget.as_ref().map(ToString::to_string);
+        if let Some(built_in) = WidgetName::ALL
+            .iter()
+            .find(|w| Some(builtin_type(**w).to_string()) == written)
+        {
+            return built_in.form_name().to_string();
+        }
         self.widget
             .clone()
             .into_iter()
@@ -615,6 +625,9 @@ impl Input {
         let mut widget_checks = Vec::new();
         let mut widget_registrations = Vec::new();
         let mut widget_overrides = Vec::new();
+        // `(type, widget type)` for every type the list gives a widget,
+        // whichever line gave it: what `WIDGETS` holds (decision BA).
+        let mut widget_rows = Vec::new();
         for entry in entries {
             let Some(widget) = &entry.widget else {
                 continue;
@@ -651,6 +664,7 @@ impl Input {
                     #message
                 );
             });
+            widget_rows.push((quote!(#ty), w.clone()));
             let expr = widget.expr();
             let registration = quote!(.widget_for::<#ty>(#expr));
             if entry.replace {
@@ -728,6 +742,7 @@ impl Input {
                 widget_registrations.push(quote! {
                     .widget_for::<#ty>(<#widget as ::core::default::Default>::default())
                 });
+                widget_rows.push((ty.clone(), widget.clone()));
             }
         }
         let mut replaced = Vec::new();
@@ -765,6 +780,19 @@ impl Input {
                 )
             }
         });
+        // What `form!` judges each path's list widget by, as data, since a
+        // const fn cannot ask a trait (decision BA).
+        let widgets = widget_rows.iter().map(|(ty, w)| {
+            let leaf = quote!(<#w as ::formoxus::widgets::LeafWidget>);
+            quote! {
+                (
+                    <#ty as ::formoxus::facet::Facet<'static>>::SHAPE,
+                    #leaf::ACCEPTS,
+                    #leaf::ACCEPTS_OPTIONAL,
+                    #leaf::TAKES_CHOICES,
+                )
+            }
+        });
         Ok(quote! {
             #(#attrs)*
             #vis struct #name;
@@ -791,6 +819,12 @@ impl Input {
                     &'static ::formoxus::facet::Shape,
                     ::formoxus::attrs::FieldType,
                 )] = &[#(#kinds),*];
+                const WIDGETS: &'static [(
+                    &'static ::formoxus::facet::Shape,
+                    ::formoxus::attrs::FieldTypeSet,
+                    bool,
+                    bool,
+                )] = &[#(#widgets),*];
             }
 
             #[allow(dead_code)]

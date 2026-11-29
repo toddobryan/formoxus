@@ -17,13 +17,24 @@
 //!    installed (decision AF.3).
 //! 4. [`PinnedStamp`] is the field [`forms::card`] names on one path with
 //!    `field:`, so an override must not reach that path (AB.7).
-//! 5. [`Crest`] is the one entry with a widget, `textarea`, so the replay has a
-//!    widget to carry into the suite's lists (`CUSTOM_FIELDS_PLAN.md` 6.2).
+//! 5. [`Crest`] has a widget, `textarea`, so the replay has a widget to carry
+//!    into the suite's lists (`CUSTOM_FIELDS_PLAN.md` 6.2). The suite's
+//!    overrides replace its field alone, so [`forms::card`] shows that the
+//!    library's widget stays (decision AY).
+//! 6. [`Grade`] is chosen from a list, through [`GradeChoice`], under
+//!    `select`: a widget that renders its field only through the field's
+//!    choices, so a `replace` that gives it a field without them is refused
+//!    (AY.2, the golden `types_replace_field_under_a_choice_widget`). It is
+//!    in a list of its own, [`GradeTypes`], which nothing builds at run time:
+//!    `TypeRegistry::widget_for` refuses a widget that takes its field
+//!    through choices (`CUSTOM_FIELDS_PLAN.md` 6.5, found 2026-11-29), so
+//!    building it would panic.
 
 use facet::Facet;
 use formoxus::attrs::FieldType;
 use formoxus::error::ValidationMessage;
 use formoxus::field::Field;
+use formoxus::fields::{Choice, ChoiceField, Choices};
 use formoxus::widgets::{AnyWidget, TextInput};
 
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -39,12 +50,16 @@ pub struct Seal(pub String);
 pub struct Crest(pub String);
 
 #[derive(Facet, Clone, Debug, PartialEq)]
+pub struct Grade(pub String);
+
+#[derive(Facet, Clone, Debug, PartialEq)]
 pub struct Card {
     pub title: String,
     pub badge: Badge,
     pub stamp: Stamp,
     /// Named with `field: PinnedStamp` in [`forms::card`].
     pub pinned: Stamp,
+    pub crest: Crest,
 }
 
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -57,6 +72,11 @@ formoxus::types! {
     Badge => newtype String,
     Stamp => newtype String,
     Crest => newtype String, widget textarea,
+}
+
+formoxus::types! {
+    pub struct GradeTypes;
+    Grade => field GradeChoice, widget select,
 }
 
 formoxus::types! {
@@ -87,6 +107,36 @@ impl Field for PinnedStamp {
 
     fn default_widget(&self, _optional: bool) -> AnyWidget {
         TextInput.into()
+    }
+}
+
+/// [`Grade`]'s field: one of three grades, by letter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GradeChoice {
+    choices: Choices,
+}
+
+impl Default for GradeChoice {
+    fn default() -> Self {
+        Self {
+            choices: Choices::new(["A", "B", "C"].map(|g| Choice::new(g, g))),
+        }
+    }
+}
+
+impl ChoiceField for GradeChoice {
+    type Value = Grade;
+
+    fn choices(&self) -> &Choices {
+        &self.choices
+    }
+
+    fn coerce(&self, key: &str) -> Result<Grade, ValidationMessage> {
+        Ok(Grade(key.to_string()))
+    }
+
+    fn key(&self, value: &Grade) -> String {
+        value.0.clone()
     }
 }
 

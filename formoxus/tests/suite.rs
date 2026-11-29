@@ -179,15 +179,17 @@ where
 // `install_overrides`. Everything else is found through each form's own list,
 // which needs nothing installed.
 //
-// It includes the fixture library and replaces one of its types, `Stamp`,
-// which only `type_lists`' override tests build. It also lists `Seal`, from a
+// It includes the fixture library and replaces two of its types, which only
+// `type_lists`' override tests build: `Stamp` with a field and a widget, and
+// `Crest` with a field alone, which keeps the library's widget (decision AY). It also lists `Seal`, from a
 // fixture list it does NOT include: an entry that is not a `replace` must not
 // be installed, so the fixture's sealed card is untouched (AF.3). Not `pub`,
 // so it has no replay macro (AI.3).
 formoxus::types! {
     struct SuiteOverrides;
     include formoxus_fixture_lib::FixtureTypes;
-    replace formoxus_fixture_lib::Stamp => field type_lists::LoudStamp,
+    replace formoxus_fixture_lib::Stamp => field type_lists::LoudStamp, widget textarea,
+    replace formoxus_fixture_lib::Crest => field type_lists::LoudCrest,
     formoxus_fixture_lib::Seal => field type_lists::LoudSeal,
 }
 

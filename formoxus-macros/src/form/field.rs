@@ -111,6 +111,19 @@ impl NamedField {
         Ok(Self { key, expr, ty })
     }
 
+    /// Whether `field:` was given a local, `field: spy`, rather than a type:
+    /// one lowercase name. The parser lets it through, since nothing needs
+    /// the type until a widget is checked against it, but a `const _` cannot
+    /// name a local's type, so the list widget check skips it and leaves it
+    /// to the build.
+    fn is_a_local(&self) -> bool {
+        self.ty.get_ident().is_some_and(|ident| {
+            ident
+                .to_string()
+                .starts_with(|c: char| c.is_lowercase() || c == '_')
+        })
+    }
+
     /// The field's `KIND`, as a const expression.
     fn kind(&self) -> TokenStream2 {
         let ty = &self.ty;
@@ -470,7 +483,7 @@ impl FieldBody {
         };
         let cast_lints = cast_lints();
         if let Some(named) = &self.field {
-            return self.named_field_checks(named, &shape);
+            return self.named_field_checks(named, &shape, key, path_span);
         }
 
         let mut checks = Vec::new();
@@ -574,6 +587,7 @@ impl FieldBody {
         checks.push(self.item_checks(&shape));
         checks.push(self.range_type_checks(&shape));
         checks.push(self.widget_checks(&shape, key, index));
+        checks.push(self.listed_widget_checks(&shape, None, key, path_span));
         quote! { #(#checks)* }
     }
 }
@@ -587,7 +601,13 @@ impl FieldBody {
     /// the `KIND`. Whether the widget can render an `Option` is still the
     /// path's question, and so is passing each attribute through. Everything
     /// else `type_checks` asks is about a key `named_field_refusals` refuses.
-    fn named_field_checks(&self, named: &NamedField, shape: &TokenStream2) -> TokenStream2 {
+    fn named_field_checks(
+        &self,
+        named: &NamedField,
+        shape: &TokenStream2,
+        key: &str,
+        path_span: Span,
+    ) -> TokenStream2 {
         let kind = named.kind();
         let has_choices = named.has_choices();
         let cast_lints = cast_lints();
@@ -627,6 +647,60 @@ impl FieldBody {
         if let Some(widget) = &self.widget {
             checks.push(widget.named_field_checks(shape, &kind, &has_choices));
             checks.push(self.extends_checks(widget));
+        }
+        checks.push(self.listed_widget_checks(shape, Some(named), key, path_span));
+        quote! { #(#checks)* }
+    }
+
+    /// With no `widget:`, the path still gets its type's widget from the
+    /// `types!` list (decision AZ), which judged that widget against its own
+    /// field and never saw this path. So, decision BA, free `const _`
+    /// assertions, through the list's `WIDGETS`, that the list's widget can
+    /// render what the path ended up with: the field `field:` names, and an
+    /// `Option`. Each holds for a type the list gives no widget, and nothing
+    /// is asked when the path names one. No `choices:` check: a listed type
+    /// takes none (decision AT).
+    ///
+    /// Only for a path the `form!` names: a const fn cannot walk the model's
+    /// fields, so a path it leaves out meets the list's widget only at build,
+    /// in `LeafArgs::node`, as a hand-built spec does. So does a `field:`
+    /// given a local ([`NamedField::is_a_local`]).
+    fn listed_widget_checks(
+        &self,
+        shape: &TokenStream2,
+        named: Option<&NamedField>,
+        key: &str,
+        path_span: Span,
+    ) -> TokenStream2 {
+        if self.widget.is_some() {
+            return TokenStream2::new();
+        }
+        let fk = quote! { ::formoxus::field_kind };
+        let widgets = quote! { <FormoxusTypes as ::formoxus::type_registry::TypeKinds>::WIDGETS };
+        let optional = format!(
+            "`{key}` is an `Option`, and the widget the `types!` list gives its type cannot \
+             render an optional field: give `{key}` a `widget:` that can, such as `select`, \
+             or list a widget for the type that can"
+        );
+        let mut checks = vec![quote_spanned! { path_span=>
+            const _: () = ::core::assert!(
+                #fk::listed_widget_is_optional_okay(#widgets, #shape),
+                #optional
+            );
+        }];
+        if let Some(named) = named.filter(|named| !named.is_a_local()) {
+            let (kind, has_choices) = (named.kind(), named.has_choices());
+            let message = format!(
+                "the widget the `types!` list gives `{key}`'s type cannot render the field \
+                 `field:` names: its `KIND` is not one that widget accepts. Give `{key}` a \
+                 `widget:` that renders this field, or name a field the list's widget renders"
+            );
+            checks.push(quote_spanned! { named.expr.span()=>
+                const _: () = ::core::assert!(
+                    #fk::listed_widget_renders(#widgets, #shape, #kind, #has_choices),
+                    #message
+                );
+            });
         }
         quote! { #(#checks)* }
     }
