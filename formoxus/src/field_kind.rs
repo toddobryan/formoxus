@@ -431,30 +431,28 @@ pub const fn is_set(shape: &Shape) -> bool {
 /// either one value or a group of them:
 ///
 /// 1. One value: a string, number, bool, an enum none of whose variants
-///    carries data, or a type the list holds (`kinds`, as for
-///    [`is_single_value`]). An unlisted newtype counts, for the reason
-///    `Kind::Unknown` gives; the build refuses it.
-/// 2. A group: a struct, or an enum with data, each item shown as its fields.
-///    Whether every field can be built is the build's to say, through the
-///    set's draft, since const code cannot read a struct's field types.
+///    carries data, or a type the list holds. An unlisted newtype counts, for
+///    the reason `Kind::Unknown` gives; the build refuses it.
+/// 2. A group: a struct, an enum with data, a list or a set, each item shown
+///    as its values. Whether every field can be built is the build's to say,
+///    through the set's draft, since const code cannot read a struct's field
+///    types. A list or set item is compared by its value through the set's
+///    `sort_by`, and shown without its own item keys (decision AQ).
 ///
 /// Not an `Option`, since a set refuses a blank item, so its `None` could
-/// never be added. Not a list or a set, which writes its own item keys at its
-/// path, so a set would show and compare items by keys rather than values.
+/// never be added. That is the only item refused, so unlike the checks
+/// around it this needs no list: a listed type is never an `Option`.
 ///
 /// `false` for anything that is not a list, so `form!` asserts it as
 /// `!is_list(..) || is_list_of_set_items(..)`, and a non-list reports once,
 /// from [`is_list`].
-pub const fn is_list_of_set_items(kinds: &[(&Shape, FieldType)], shape: &Shape) -> bool {
+pub const fn is_list_of_set_items(shape: &Shape) -> bool {
     let shape = match &shape.def {
         Def::Option(option) => option.t,
         _ => shape,
     };
     match &shape.def {
-        Def::List(list) => {
-            is_leaf(kinds, list.t)
-                || !matches!(list.t.def, Def::Option(_) | Def::List(_) | Def::Set(_))
-        }
+        Def::List(list) => !matches!(list.t.def, Def::Option(_)),
         _ => false,
     }
 }
@@ -493,26 +491,6 @@ const fn is_scalar(shape: &Shape) -> bool {
     match shape.module_path {
         None => !matches!(primitive(shape.type_identifier), Kind::Other),
         Some(module) => str_eq(shape.type_identifier, "String") && str_eq(module, "alloc::string"),
-    }
-}
-
-const fn is_leaf(kinds: &[(&Shape, FieldType)], shape: &Shape) -> bool {
-    if is_optional(shape) {
-        return false;
-    }
-    match kind_in(kinds, shape) {
-        Kind::Text | Kind::Int | Kind::Float | Kind::Bool | Kind::File | Kind::Unknown => true,
-        Kind::Enum => is_unit_enum(shape),
-        Kind::List | Kind::Set | Kind::Other => false,
-    }
-}
-
-/// Whether no variant carries data. Through nothing: `kind` says `Enum` only
-/// for an enum itself, since it ignores `transparent` (decision W).
-const fn is_unit_enum(shape: &Shape) -> bool {
-    match &shape.ty {
-        Type::User(UserType::Enum(_)) => is_bare_unit_enum(shape),
-        _ => false,
     }
 }
 
@@ -1136,7 +1114,7 @@ mod tests {
             Vec::<Speed>::SHAPE,
             Option::<Vec<std::string::String>>::SHAPE,
         ] {
-            expect_that!(is_list_of_set_items(&[], shape), eq(true), "{shape}");
+            expect_that!(is_list_of_set_items(shape), eq(true), "{shape}");
         }
     }
 
@@ -1144,27 +1122,35 @@ mod tests {
     /// is everywhere else.
     #[gtest]
     fn a_list_of_opaque_newtypes_counts_as_leaves() {
-        expect_that!(is_list_of_set_items(&[], Vec::<Markdown>::SHAPE), eq(true));
+        expect_that!(is_list_of_set_items(Vec::<Markdown>::SHAPE), eq(true));
     }
 
     /// A group of values is a set item too: each is shown as its fields.
     #[gtest]
     fn a_list_of_structs_or_enums_with_data_is_a_list_of_set_items() {
         for shape in [Vec::<Footprint>::SHAPE, Vec::<Address>::SHAPE] {
-            expect_that!(is_list_of_set_items(&[], shape), eq(true), "{shape}");
+            expect_that!(is_list_of_set_items(shape), eq(true), "{shape}");
         }
     }
 
-    /// What writes item keys at its own path, or could only ever be blank.
+    /// A list or a set is a group too, compared by its value (decision AQ).
     #[gtest]
-    fn a_list_of_collections_or_options_is_not() {
+    fn a_list_of_lists_or_sets_is_a_list_of_set_items() {
         for shape in [
             Vec::<Vec<std::string::String>>::SHAPE,
             Vec::<std::collections::BTreeSet<std::string::String>>::SHAPE,
-            Vec::<Option<std::string::String>>::SHAPE,
         ] {
-            expect_that!(is_list_of_set_items(&[], shape), eq(false), "{shape}");
+            expect_that!(is_list_of_set_items(shape), eq(true), "{shape}");
         }
+    }
+
+    /// What could only ever be blank, which a set refuses.
+    #[gtest]
+    fn a_list_of_options_is_not() {
+        expect_that!(
+            is_list_of_set_items(Vec::<Option<std::string::String>>::SHAPE),
+            eq(false)
+        );
     }
 
     #[gtest]
@@ -1174,7 +1160,7 @@ mod tests {
             std::collections::BTreeSet::<std::string::String>::SHAPE,
             Address::SHAPE,
         ] {
-            expect_that!(is_list_of_set_items(&[], shape), eq(false), "{shape}");
+            expect_that!(is_list_of_set_items(shape), eq(false), "{shape}");
         }
     }
 
@@ -1282,17 +1268,12 @@ mod tests {
         expect_that!(renders::<Textarea>(kinds, Address::SHAPE, false), eq(true));
     }
 
-    /// The attribute, `set` and step checks read the list the same way: a
-    /// listed struct takes what its field's `KIND` takes, and the same struct
+    /// The attribute and step checks read the list the same way: a listed
+    /// struct takes what its field's `KIND` takes, and the same struct
     /// unlisted takes nothing.
     #[gtest]
     fn every_kind_check_reads_the_list() {
         let kinds: &[(&Shape, FieldType)] = &[(Address::SHAPE, FieldType::Int)];
-        // A listed type is one value whatever its shape, even a list's.
-        let words: &[(&Shape, FieldType)] = &[(Vec::<std::string::String>::SHAPE, FieldType::Text)];
-        let lines = Vec::<Vec<std::string::String>>::SHAPE;
-        expect_that!(is_list_of_set_items(words, lines), eq(true));
-        expect_that!(is_list_of_set_items(&[], lines), eq(false));
         expect_that!(takes_bound(kinds, Address::SHAPE), eq(true));
         expect_that!(takes_length(kinds, Address::SHAPE), eq(false));
         expect_that!(takes_bound(&[], Address::SHAPE), eq(false));

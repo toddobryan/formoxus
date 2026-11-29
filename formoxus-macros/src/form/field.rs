@@ -796,7 +796,6 @@ impl FieldBody {
     /// (`order_checks`), and one with a field formoxus cannot build is
     /// refused when the form is built, by the set's draft.
     fn set_checks(&self, shape: &TokenStream2) -> TokenStream2 {
-        let kinds = crate::form::widget::kinds();
         let Some(set) = &self.set else {
             return TokenStream2::new();
         };
@@ -811,10 +810,11 @@ impl FieldBody {
                 "`set` applies only to list fields"
             );
             const _: () = ::core::assert!(
-                !#fk::is_list(#shape) || #fk::is_list_of_set_items(#kinds, #shape),
+                !#fk::is_list(#shape) || #fk::is_list_of_set_items(#shape),
                 "`set` applies only to a list whose items a set can hold: a single value (a \
                  string, number, bool, enum without data, or a type the list holds) or a group \
-                 of them (a struct, or an enum with data), but not an `Option`, a list or a set"
+                 of them (a struct, an enum with data, a list or a set), but not an `Option`, \
+                 whose `None` a set could never add"
             );
         }
     }
@@ -886,7 +886,6 @@ impl FieldBody {
     /// `quote_spanned!`, so it keeps the call site's span: on the path's span,
     /// clippy reads a field named `r#type` as a raw string literal.
     fn order_checks(&self, shape: &TokenStream2, path_span: Span) -> TokenStream2 {
-        let kinds = crate::form::widget::kinds();
         let fk = quote! { ::formoxus::field_kind };
         match (&self.sort_by, &self.set) {
             (Some(_), Some(_)) => TokenStream2::new(),
@@ -906,7 +905,7 @@ impl FieldBody {
                 // Asked only once `set`'s own checks pass, so a list `set`
                 // refuses reports once, from `set`.
                 let applies = if marked_set {
-                    quote!(!#fk::is_list_of_set_items(#kinds, #shape) ||)
+                    quote!(!#fk::is_list_of_set_items(#shape) ||)
                 } else {
                     TokenStream2::new()
                 };
@@ -2943,7 +2942,7 @@ mod tests {
         );
         expect_that!(
             tokens,
-            contains_substring("but not an `Option`, a list or a set")
+            contains_substring("whose `None` a set could never add")
         );
     }
 
@@ -3206,8 +3205,7 @@ mod tests {
         expect_that!(
             tokens,
             contains_substring(
-                "! :: formoxus :: field_kind :: is_list_of_set_items (< FormoxusTypes as :: \
-                 formoxus :: type_registry :: TypeKinds > :: KINDS , :: formoxus :: field_kind \
+                "! :: formoxus :: field_kind :: is_list_of_set_items (:: formoxus :: field_kind \
                  :: shape_of (| __m : & Source | & __m . tags)) || :: formoxus :: field_kind :: \
                  items_have_default_order"
             )

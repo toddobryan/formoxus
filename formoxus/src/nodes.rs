@@ -349,13 +349,21 @@ impl Shown {
         Self(vec![ShownPiece { text, cased: false }])
     }
 
-    /// The entries `node.collect_values` sends, each shown as it is.
+    /// The entries `node.collect_values` sends, each shown as it is, except a
+    /// list's or set's own item keys (`#0,#1`), which say which items exist,
+    /// not what they hold: a set of lists shows "a, c", not "#0,#1, a, c"
+    /// (decision AQ). Every other structure entry stays, a variant's name
+    /// among them, which can never start with `#`.
     pub(crate) fn of_values<N: Node + ?Sized>(node: &N) -> Self {
         let mut values = Vec::new();
         node.collect_values(&NodePath::root(), &mut values);
         Self(
             values
                 .into_iter()
+                .filter(|value| {
+                    !matches!(value, RawValue::Structure { data, .. }
+                        if crate::nodes::items::parse_item_keys(data).is_some())
+                })
                 .map(|value| ShownPiece {
                     text: value.into_pair().1,
                     cased: false,

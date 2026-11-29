@@ -1986,7 +1986,7 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
           for those most and the browser already has an input for each.
           `Decimal`, `Uuid`, `IpAddr` and `Slug` when a real form needs one.
 
-- [ ] **12.** (Todd and Claude) **What "renderable" means, nailed down
+- [x] **12.** (Todd and Claude; Claude wrote 12.1-12.4, 2026-11-29) **What "renderable" means, nailed down
       (AP, AQ, AR).** Added 2026-11-27. **Order (Todd, 2026-11-27): 5.6.3.3,
       then 5.7, then box 6, then this box, then 7 to 9.** A type at a path is renderable when
       every part of it reduces to form controls formoxus can render, or
@@ -2107,7 +2107,24 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        the error landing on the right item in the browser-side `validate`
        and in `Submission::accept`; the trap in AR, in `path!`'s doc.
 
-  - [ ] **12.4** (Todd for `shown`; Claude for the rest) **Sets of lists and
+  - [x] **12.4** (Claude, at Todd's request, 2026-11-29) **Done.** One change
+    from 12.4.1: rather than each `ListNode` and `SetNode` leaving its own
+    keys out, `Shown::of_values` drops every structure entry that is an
+    item-key list (`#0,#1`), so keys nested deeper (a list inside a struct
+    inside a set item) go too, and a variant's name, which never starts with
+    `#`, stays. `is_list_of_set_items` refuses only an `Option` item now, so
+    the list in scope no longer matters to it: its `kinds` parameter went,
+    with the dead `is_leaf` and `is_unit_enum`. Messages in `form!` and
+    `treat_as_set` updated; `form_set_on_a_list_of_lists` is the missing
+    `sort_by` error; `specs::treat_as_set_on_a_list_of_lists_is_refused`
+    flipped to `…_is_accepted`, with `…_of_options_is_refused` beside it.
+    Suite: a set of `Vec<String>` shows "a, c", dedups by value and sorts
+    by `sort_by`, round-trips; a set of sets. e2e: `/t/set-of-lists` with
+    `e2e/tests/set_of_lists.rs` (2 tests; all 91 e2e green). **Found:** the
+    draft list's Add and the set's Add are both named "Add", so a screen
+    reader user hears two identical buttons; the e2e test finds them by
+    place. Not fixed: a naming question for Todd. Renderable is now in
+    CLAUDE.md and `.claude/memory/renderable.md`. **Sets of lists and
     sets (AQ).**
     1. **Todd:** a `ListNode` and a `SetNode` leave their own item keys out
        of what they show. The keys are a `RawValue::Structure` entry at the

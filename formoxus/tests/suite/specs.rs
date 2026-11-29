@@ -404,6 +404,7 @@ struct Lists {
     venues: Vec<Location>,
     title: String,
     labels: BTreeSet<String>,
+    answers: Vec<Option<String>>,
 }
 
 fn adder() -> formoxus::widgets::ItemAdder {
@@ -490,12 +491,20 @@ fn treat_as_set_on_a_list_of_structs_is_accepted() {
     let _ = FormSpec::<Lists>::default().treat_as_set(&path!(Lists.venues));
 }
 
-/// The outer list's items are lists, which write their own item keys at
-/// their paths, so a set would show and compare them by keys.
+/// A set may hold lists (decision AQ), each compared by its value. As with
+/// structs, building it needs a `sort_by`, which marking it does not.
 #[gtest]
-#[should_panic(expected = "grid: `treat_as_set` applies only to a list whose items a set can hold")]
-fn treat_as_set_on_a_list_of_lists_is_refused() {
+fn treat_as_set_on_a_list_of_lists_is_accepted() {
     let _ = FormSpec::<Lists>::default().treat_as_set(&path!(Lists.grid));
+}
+
+/// A set refuses a blank item, so an `Option`'s `None` could never be added.
+#[gtest]
+#[should_panic(
+    expected = "answers: `treat_as_set` applies only to a list whose items a set can hold"
+)]
+fn treat_as_set_on_a_list_of_options_is_refused() {
+    let _ = FormSpec::<Lists>::default().treat_as_set(&path!(Lists.answers));
 }
 
 #[gtest]

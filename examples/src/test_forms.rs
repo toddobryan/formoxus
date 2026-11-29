@@ -54,6 +54,7 @@ pub fn TestForm(slug: String) -> Element {
         "adder" => rsx! { Adder {} },
         "tags" => rsx! { Tags {} },
         "tags-pattern" => rsx! { TagsPattern {} },
+        "set-of-lists" => rsx! { SetOfLists {} },
         "checkbox-multiple" => rsx! { CheckboxMultipleForm {} },
         "select-multiple" => rsx! { SelectMultipleForm {} },
         "live-text" => rsx! { LiveText {} },
@@ -812,6 +813,35 @@ fn TagsPattern() -> Element {
             Tagged {
                 browser_validation: on,
                 tags[] => { pattern: "[a-z]+" },
+                buttons: { save: { type: submit } }
+            }
+        },
+    )
+}
+
+// ── set-of-lists ─────────────────────────────────────────────────────────
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Library {
+    shelves: Vec<Vec<String>>,
+}
+
+fn by_contents(a: &Vec<String>, b: &Vec<String>) -> std::cmp::Ordering {
+    a.cmp(b)
+}
+
+/// A set whose items are lists (`CUSTOM_FIELDS_PLAN.md` decision AQ): its
+/// draft is itself a list, with an adder of its own, inside the set's adder.
+/// Each shelf is shown as its titles, and a shelf holding the same titles in
+/// the same order is a duplicate.
+#[component]
+fn SetOfLists() -> Element {
+    harness(
+        "set-of-lists",
+        "A set of shelves, each a list of titles. Add a title to the draft shelf with its own Add, fill it in, then Add the shelf. The same titles in the same order again is refused; the other order is another shelf.",
+        form! {
+            Library {
+                shelves => { set, sort_by: by_contents },
                 buttons: { save: { type: submit } }
             }
         },

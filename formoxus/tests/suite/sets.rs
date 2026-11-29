@@ -3686,3 +3686,130 @@ fn classes_plus_reaches_select_multiples_parts() {
         contains_substring(r#"<select class="fx-control fx-select many""#)
     );
 }
+
+// ── Sets of lists and sets (decision AQ) ─────────────────────────────────
+//
+// A set may hold lists and sets: each item is compared by its value through
+// the set's `sort_by`, and shown as its values, without the item keys a list
+// or set writes at its own path ("a, c", never "#0,#1, a, c").
+
+/// A shelf is the titles on it, in order; two shelves holding the same
+/// titles in the same order are one shelf.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Library {
+    shelves: Vec<Vec<String>>,
+}
+
+fn by_contents(a: &Vec<String>, b: &Vec<String>) -> Ordering {
+    a.cmp(b)
+}
+
+fn titles(names: &[&str]) -> Vec<String> {
+    names.iter().map(ToString::to_string).collect()
+}
+
+fn library_spec() -> FormSpec<Library> {
+    form! { Library { shelves => { set, sort_by: by_contents } } }
+}
+
+#[component]
+fn LibraryForm() -> Element {
+    use_form(|| {
+        form_for(
+            &Library {
+                shelves: vec![titles(&["b"]), titles(&["a", "c"])],
+            },
+            library_spec(),
+        )
+    })
+    .render(using_fns! {})
+}
+
+#[gtest]
+fn a_set_of_lists_shows_each_item_as_its_values_without_keys() {
+    let html = super::render_to_html(LibraryForm);
+    expect_that!(html, contains_substring(r#"<li class="fx-set-item">a, c<"#));
+    expect_that!(html, contains_substring(r#"<li class="fx-set-item">b<"#));
+    expect_that!(html, not(contains_substring("#0,#1")));
+}
+
+/// Sorted by the set's `sort_by`, and deduplicated by value: the second
+/// `["a", "c"]` goes, `["c", "a"]` stays, being another list.
+#[gtest]
+fn a_set_of_lists_dedups_by_value_and_sorts_by_its_sort_by() {
+    let library = Library {
+        shelves: vec![
+            titles(&["c", "a"]),
+            titles(&["a", "c"]),
+            titles(&["a", "c"]),
+        ],
+    };
+    let mut form = form_for(&library, library_spec());
+    expect_that!(
+        form.validate(),
+        some(eq(&Library {
+            shelves: vec![titles(&["a", "c"]), titles(&["c", "a"])],
+        }))
+    );
+}
+
+#[gtest]
+fn a_set_of_lists_round_trips_across_the_wire() {
+    let library = Library {
+        shelves: vec![titles(&["a", "c"]), titles(&["b"])],
+    };
+    let wire = WireForm::from_model(&library, library_spec());
+    expect_that!(
+        Submission::accept(library_spec(), wire.values()).map(Submission::into_model),
+        ok(eq(&library))
+    );
+}
+
+/// A set of sets, each compared by value.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Teams {
+    teams: BTreeSet<BTreeSet<String>>,
+}
+
+fn by_members(a: &BTreeSet<String>, b: &BTreeSet<String>) -> Ordering {
+    a.cmp(b)
+}
+
+fn team(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(ToString::to_string).collect()
+}
+
+fn teams_spec() -> FormSpec<Teams> {
+    form! { Teams { teams => { sort_by: by_members } } }
+}
+
+#[component]
+fn TeamsForm() -> Element {
+    use_form(|| {
+        form_for(
+            &Teams {
+                teams: [team(&["ada", "cy"]), team(&["bob"])].into(),
+            },
+            teams_spec(),
+        )
+    })
+    .render(using_fns! {})
+}
+
+#[gtest]
+fn a_set_of_sets_shows_each_item_as_its_values_and_round_trips() {
+    let html = super::render_to_html(TeamsForm);
+    expect_that!(
+        html,
+        contains_substring(r#"<li class="fx-set-item">ada, cy<"#)
+    );
+    expect_that!(html, contains_substring(r#"<li class="fx-set-item">bob<"#));
+    let teams = Teams {
+        teams: [team(&["ada", "cy"]), team(&["bob"])].into(),
+    };
+    let wire = WireForm::from_model(&teams, teams_spec());
+    expect_that!(
+        Submission::accept(teams_spec(), wire.values()).map(Submission::into_model),
+        ok(eq(&teams))
+    );
+}

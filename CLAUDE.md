@@ -72,6 +72,30 @@ types, submits, sees errors. Someone changing formoxus itself is a
 "consumer" for a dev; read them that way, and fix them only when editing
 the file anyway. See `.claude/memory/dev_vs_user_vocabulary.md`.
 
+## Vocabulary: **renderable**
+
+A type at a path is **renderable** when every part of it reduces to leaves
+formoxus renders with a widget, or combines them into groups, lists and sets.
+Settled by `CUSTOM_FIELDS_PLAN.md` box 12 (2026-11-29, decisions AP, AQ, AR):
+
+1. **A leaf:** a built-in (`String`, `bool`, `i8`-`i64`, `u8`-`u64`, `f32`,
+   `f64`), a `FileUpload`, or any type a `types!` list holds, whatever its
+   shape. A listed type is ONE value, read and written by its field.
+2. **A group:** a struct, of its NAMED fields, each name a label and a path
+   segment; an enum, a choice of its variants, each a group of its fields.
+   A tuple variant with ONE field counts, since its variant name labels it.
+3. **A list** (`Vec`) of anything renderable, and **a set** (`BTreeSet`,
+   `HashSet`, or a `Vec` written with `set`) of anything renderable except an
+   `Option`, lists and sets included; a set whose items have no default order
+   needs `sort_by`.
+4. **An `Option`** of anything renderable.
+
+Not renderable, refused when the form is built with the line that fixes it:
+a tuple struct no list holds (any arity, newtypes included), a plain tuple
+(not even listable), a tuple variant with several fields, and anything else
+formoxus has no node for (an array, a `usize`). An alias is not a type: it
+reads as what it names. See `.claude/memory/renderable.md`.
+
 ## Exports: the prelude is the one list
 
 `formoxus::prelude` holds what a consumer writing forms uses, and the crate

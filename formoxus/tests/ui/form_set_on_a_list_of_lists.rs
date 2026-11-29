@@ -1,7 +1,6 @@
-//! A set holds what a `BTreeSet` field holds, structs included, but not a
-//! list: a list writes its own item keys at its path, so a set would show and
-//! compare its items by keys. Refused once, by `set`, not again by the order
-//! check.
+//! A set may hold lists (decision AQ), compared by value, but a `Vec` has no
+//! order of its own to keep the set sorted by, so `set` on a list of lists
+//! needs a `sort_by`, as a set of structs does.
 #![allow(unused_imports)] use facet::Facet;
 use formoxus::{FormoxusTypes, empty_form, form};
 

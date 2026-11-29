@@ -4,8 +4,8 @@
 
 use std::{fmt::Debug, marker::PhantomData};
 
+use facet::Facet;
 use facet::Shape;
-use facet::{Def, Facet};
 use formoxus_spec::FileType;
 use heck::ToSnakeCase;
 use indexmap::IndexMap;
@@ -300,20 +300,9 @@ impl<T: Clone + Debug + Facet<'static>> FormSpec<T> {
             is_list(shape),
             "{path}: `treat_as_set` applies only to a list, not `{shape}`"
         );
-        // A listed item type is a leaf whatever its shape (AB.10.3), as
-        // `form!`'s `set` check already judged it; a hand-built spec with no
-        // list sees only the built-in ones.
-        let item = match &shape.def {
-            Def::Option(option) => option.t,
-            _ => shape,
-        };
-        let listed_items = match &item.def {
-            Def::List(list) => TypeRegistry::field_in(self.types, list.t).is_some(),
-            _ => false,
-        };
         assert!(
-            listed_items || is_list_of_set_items(&[], shape),
-            "{path}: `treat_as_set` applies only to a list whose items a set can hold: a single value (a string, number, bool, enum without data, or a type the list holds) or a group of them (a struct, or an enum with data), but not an `Option`, a list or a set"
+            is_list_of_set_items(shape),
+            "{path}: `treat_as_set` applies only to a list whose items a set can hold: a single value (a string, number, bool, enum without data, or a type the list holds) or a group of them (a struct, an enum with data, a list or a set), but not an `Option`, whose `None` a set could never add"
         );
         self.field(path).treat_as_set = true;
         self
