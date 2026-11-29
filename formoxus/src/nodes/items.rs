@@ -371,6 +371,16 @@ impl Items {
         order.item_order.position(&self.collection, candidate)
     }
 
+    /// For each of `values`, which item holds it, as `order` judges equality:
+    /// a set's elements, as a built model iterates them, matched to items.
+    pub(crate) fn positions_of(
+        &self,
+        order: &SetOrder,
+        values: &[Peek<'_, 'static>],
+    ) -> Vec<Option<usize>> {
+        order.item_order.positions_of(&self.collection, values)
+    }
+
     /// The node `value` would become, for asking whether it is already an
     /// item before it is added; `None` for a value of another type, which
     /// [`add_item`](Self::add_item) then refuses for its type. Built under the

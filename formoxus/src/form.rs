@@ -919,7 +919,7 @@ impl<T: Clone + Debug + PartialEq + Facet<'static> + 'static> Form<T> {
     ) -> Result<(), FormAccessError> {
         // Two `peek()`s, not one guard bound to a `let`: the guard would still
         // be held below, and `apply_field_event` is free to write the state.
-        let key = self.state_signal.peek().key_for(path);
+        let key = self.state_signal.peek().key_for(path, None);
         if !self.state_signal.peek().leaf_values().contains_key(&key) {
             return Err(no_such_path(path));
         }

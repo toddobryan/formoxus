@@ -18,8 +18,9 @@ use crate::widgets::{AddItemProps, FieldErrors, ItemAdder, MoveItemButtons, Remo
 use crate::widgets::{described_by, field_help};
 use dioxus::core::{DynamicNode, VComponent};
 use dioxus::prelude::*;
-use facet::{Partial, ReflectError};
+use facet::{Partial, Peek, ReflectError};
 use formoxus_spec::FixedKey;
+use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
 pub struct ListNode {
@@ -164,6 +165,23 @@ impl Node for ListNode {
 
     fn distribute_files(&mut self, prefix: &NodePath, files: &FilesByPath) {
         self.items.distribute_files(&prefix.join(&self.name), files);
+    }
+
+    /// A `Vec`'s order is the order shown, so its own keys need no
+    /// recording; its items may hold sets that do. Item `i` is element `i`.
+    fn record_iteration_orders(
+        &self,
+        prefix: &NodePath,
+        value: Peek<'_, 'static>,
+        out: &mut HashMap<NodePath, String>,
+    ) {
+        let path = prefix.join(&self.name);
+        let Ok(list) = value.into_list_like() else {
+            return;
+        };
+        for (item, element) in self.items.iter().zip(list.iter()) {
+            item.record_iteration_orders(&path, element, out);
+        }
     }
 
     fn paths(&self, prefix: &NodePath, drafts: Drafts, out: &mut Vec<NodePath>) {

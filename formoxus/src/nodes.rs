@@ -4,6 +4,7 @@
 use dioxus::prelude::*;
 use facet::{Partial, Peek, ReflectError};
 use indexmap::IndexMap;
+use std::collections::HashMap;
 use std::fmt::{Debug, Display};
 use std::ops::Deref;
 use std::rc::Rc;
@@ -133,6 +134,25 @@ pub trait Node: Debug {
     /// compare, so `Items::sort_by` puts those last.
     fn peek_value(&self) -> Option<Peek<'_, 'static>> {
         None
+    }
+
+    /// For every set at or under this node, its item keys in the order
+    /// `value` iterates it, by the set's path (`"crew"` -> `"#2,#0,#1"`):
+    /// what makes `path!(…crew[i])` count as a validator does, over the
+    /// instance formoxus built and handed it (decision AR). `value` is this
+    /// node's own value in that model, which was built from this tree, so
+    /// every set in it has an item holding each of its elements.
+    ///
+    /// A container hands each child its part of `value` under the prefix
+    /// its `paths` uses; a set matches each element to its item by value,
+    /// through its item handler, and records the keys. A leaf holds no set,
+    /// so the default does nothing.
+    fn record_iteration_orders(
+        &self,
+        _prefix: &NodePath,
+        _value: Peek<'_, 'static>,
+        _out: &mut HashMap<NodePath, String>,
+    ) {
     }
 
     fn write_into<'p>(&self, partial: Partial<'p>) -> Result<Partial<'p>, ReflectError> {

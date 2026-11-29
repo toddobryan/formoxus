@@ -11,6 +11,7 @@
 
 use std::{
     cmp::Ordering,
+    collections::HashMap,
     fmt::{Debug, Formatter},
     sync::Arc,
 };
@@ -127,6 +128,16 @@ pub trait ItemHandler: Debug + Send + Sync {
     /// `AddItem`'s value would become, or a set's draft (box 7). A node with
     /// no value equals nothing.
     fn position(&self, nodes: &[Box<dyn Node>], candidate: &dyn Node) -> Option<usize>;
+
+    /// For each of `values`, which of `nodes` holds an equal value, by the
+    /// same equality as [`position`](Self::position), or `None` where none
+    /// does: a built model's elements of this set, in its iteration order,
+    /// matched to their items (decision AR).
+    fn positions_of(
+        &self,
+        nodes: &[Box<dyn Node>],
+        values: &[Peek<'_, 'static>],
+    ) -> Vec<Option<usize>>;
 }
 
 struct DefaultOrder {
@@ -197,6 +208,21 @@ impl ItemHandler for DefaultOrder {
         nodes
             .iter()
             .position(|node| node.peek_value().is_some_and(|item| item == value))
+    }
+
+    fn positions_of(
+        &self,
+        nodes: &[Box<dyn Node>],
+        values: &[Peek<'_, 'static>],
+    ) -> Vec<Option<usize>> {
+        values
+            .iter()
+            .map(|value| {
+                nodes
+                    .iter()
+                    .position(|node| node.peek_value().is_some_and(|item| item == *value))
+            })
+            .collect()
     }
 }
 
@@ -278,6 +304,23 @@ impl ItemHandler for DeclaredOrder {
         nodes
             .iter()
             .position(|node| self.node_rank(&**node) == Some(rank))
+    }
+
+    /// A peek knows its variant's index, which is its rank.
+    fn positions_of(
+        &self,
+        nodes: &[Box<dyn Node>],
+        values: &[Peek<'_, 'static>],
+    ) -> Vec<Option<usize>> {
+        values
+            .iter()
+            .map(|value| {
+                let rank = value.into_enum().ok()?.variant_index().ok()?;
+                nodes
+                    .iter()
+                    .position(|node| self.node_rank(&**node) == Some(rank))
+            })
+            .collect()
     }
 }
 
@@ -370,6 +413,22 @@ impl<T: Facet<'static> + 'static + PartialEq> ItemHandler for CustomOrder<T> {
         nodes
             .iter()
             .position(|node| item_value::<T>(&**node).is_some_and(|item| item == value))
+    }
+
+    /// Each item rebuilt once, not once per value.
+    fn positions_of(
+        &self,
+        nodes: &[Box<dyn Node>],
+        values: &[Peek<'_, 'static>],
+    ) -> Vec<Option<usize>> {
+        let items: Vec<Option<T>> = nodes.iter().map(|n| item_value::<T>(&**n)).collect();
+        values
+            .iter()
+            .map(|value| {
+                let value = value.get::<T>().ok()?;
+                items.iter().position(|item| item.as_ref() == Some(value))
+            })
+            .collect()
     }
 }
 
@@ -1100,6 +1159,39 @@ impl Node for SetNode {
                 }
             }
         }
+    }
+
+    /// Each element matched to its item, in the order `value` iterates: a
+    /// `HashSet`'s own, a `BTreeSet`'s `Ord`, or for a `Vec` written with
+    /// `set`, the order shown, since that is the order it was written in.
+    /// The draft is never part of the model.
+    fn record_iteration_orders(
+        &self,
+        prefix: &NodePath,
+        value: Peek<'_, 'static>,
+        out: &mut HashMap<NodePath, String>,
+    ) {
+        let my_path = prefix.join(&self.name);
+        let elements: Vec<Peek<'_, 'static>> = match value.shape().def {
+            Def::Set(_) => value.into_set().map(|set| set.iter().collect()),
+            _ => value.into_list_like().map(|list| list.iter().collect()),
+        }
+        .unwrap_or_default();
+        let items: Vec<&Box<dyn Node>> = self.items.iter().collect();
+        let mut keys = Vec::with_capacity(elements.len());
+        for (element, position) in elements
+            .iter()
+            .zip(self.items.positions_of(&self.comparator, &elements))
+        {
+            // Every element came from an item, so each has one; were one
+            // ever missing, the shown order stands for this set.
+            let Some(item) = position.map(|i| items[i]) else {
+                return;
+            };
+            keys.push(item.name());
+            item.record_iteration_orders(&my_path, *element, out);
+        }
+        out.insert(my_path, keys.join(","));
     }
 
     fn paths(&self, prefix: &NodePath, drafts: Drafts, out: &mut Vec<NodePath>) {

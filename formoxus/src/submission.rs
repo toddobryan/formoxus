@@ -130,8 +130,10 @@ impl<T: Clone + Debug + PartialEq + Facet<'static>> Submission<T> {
     ///
     /// [`FormState::push_field_error`]: crate::form::FormState::push_field_error
     pub fn reject_field(mut self, path: &ModelPath<T>, message: &str) -> WireForm<T> {
+        // A set's index counts in `self.model`, the instance the server was
+        // handed and iterated (decision AR).
         self.state
-            .push_field_error(path, message)
+            .push_field_error_counting_in(path, message, Some(&self.model))
             .unwrap_or_else(|e| panic!("cannot reject `{path}`: {e}"));
         self.into_wire_with_errors()
     }

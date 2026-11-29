@@ -50,6 +50,19 @@ impl Node for OptionNode {
         self.inner.paths(prefix, drafts, out);
     }
 
+    fn record_iteration_orders(
+        &self,
+        prefix: &NodePath,
+        value: facet::Peek<'_, 'static>,
+        out: &mut std::collections::HashMap<NodePath, String>,
+    ) {
+        if let Ok(option) = value.into_option()
+            && let Some(inner) = option.value()
+        {
+            self.inner.record_iteration_orders(prefix, inner, out);
+        }
+    }
+
     fn validate(&self, prefix: &NodePath, out: &mut ErrorsByPath) -> bool {
         !self.is_present() || self.inner.validate(prefix, out)
     }

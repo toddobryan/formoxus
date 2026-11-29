@@ -15,8 +15,9 @@ use crate::widgets::field_row::required_marker;
 use crate::widgets::widget_props::WidgetProps;
 use crate::widgets::{VariantSelect, field_help};
 use dioxus::prelude::*;
-use facet::{EnumType, Partial, ReflectError, Variant};
+use facet::{EnumType, Partial, Peek, ReflectError, Variant};
 use formoxus_spec::{Attr, AttrValue, FixedKey};
+use std::collections::HashMap;
 
 /// The enum variant at a particular point
 ///
@@ -295,6 +296,22 @@ impl Node for VariantNode {
                     }
                 }
                 { nodes.into_iter() }
+            }
+        }
+    }
+
+    fn record_iteration_orders(
+        &self,
+        prefix: &NodePath,
+        value: Peek<'_, 'static>,
+        out: &mut HashMap<NodePath, String>,
+    ) {
+        let (Some(var_path), Ok(chosen)) = (self.child_prefix(prefix), value.into_enum()) else {
+            return;
+        };
+        for n in &self.nodes {
+            if let Ok(Some(field)) = chosen.field_by_name(&n.name()) {
+                n.record_iteration_orders(&var_path, field, out);
             }
         }
     }

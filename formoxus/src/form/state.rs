@@ -119,13 +119,15 @@ impl<T: Clone + Debug + PartialEq + Facet<'static>> FormState<T> {
         // holds no borrow of `self.spec` while `self.errors` is extended.
         if let Some(check) = self.spec.validator {
             let mut errors_by_path = ErrorsByPath::default();
-            // Read only if an error names an item by index, and then once.
+            // Read only if an error names an item by index, and then once:
+            // the keys shown, with each set's in the order `model` iterates
+            // it, since that is the instance the validator counted in.
             let mut item_keys = None;
             for ValidationError { path, message } in check(&model) {
                 match path {
                     None => self.errors.push(message),
                     Some(p) => {
-                        let keys = item_keys.get_or_insert_with(|| self.item_keys());
+                        let keys = item_keys.get_or_insert_with(|| self.item_keys(Some(&model)));
                         errors_by_path
                             .entry(keyed_or_as_written(&p, keys))
                             .or_default()
@@ -349,8 +351,43 @@ impl<T: Clone + Debug + PartialEq + Facet<'static>> FormState<T> {
     /// item keys in the order shown (`"answers"` → `"#0,#5"`), and each
     /// item's own text, which a set's item is found by. What
     /// [`ModelPath::resolve`](crate::path::ModelPath::resolve) reads.
-    fn item_keys(&self) -> HashMap<NodePath, String> {
-        self.collect_values().into_iter().collect()
+    ///
+    /// Given the `model` built from this form, each set's keys are instead
+    /// in the order that model iterates it (decision AR), so `[i]` on a set
+    /// counts as a validator or a server iterating that model does. Without
+    /// one, a set's index counts in the order shown.
+    fn item_keys(&self, model: Option<&T>) -> HashMap<NodePath, String> {
+        let mut keys: HashMap<NodePath, String> = self.collect_values().into_iter().collect();
+        if let Some(model) = model {
+            keys.extend(self.iteration_orders(model));
+        }
+        keys
+    }
+
+    /// Each set's item keys in the order `model` iterates it, by the set's
+    /// path, for every set in the form, nested ones included. `model` must
+    /// have been built from this tree, as `validate` builds it, so that each
+    /// set's every element has an item holding it.
+    fn iteration_orders(&self, model: &T) -> HashMap<NodePath, String> {
+        let mut out = HashMap::new();
+        let root = NodePath::root();
+        let model = Peek::new(model);
+        // A top-level enum's nodes are its chosen variant's fields, with no
+        // `$Variant` in front (`build::fields_from_enum`).
+        if let Ok(fields) = model.into_struct() {
+            for n in &self.nodes {
+                if let Ok(field) = fields.field_by_name(&n.name()) {
+                    n.record_iteration_orders(&root, field, &mut out);
+                }
+            }
+        } else if let Ok(chosen) = model.into_enum() {
+            for n in &self.nodes {
+                if let Ok(Some(field)) = chosen.field_by_name(&n.name()) {
+                    n.record_iteration_orders(&root, field, &mut out);
+                }
+            }
+        }
+        out
     }
 
     /// Add `errors` to the paths this form has, and return the ones it has no
@@ -415,12 +452,30 @@ impl<T: Clone + Debug + PartialEq + Facet<'static>> FormState<T> {
     /// `Vec` is the model's own; or by value, `tags[=rust]`, the item holding
     /// that text. It is resolved to that item's key (`answers.#5`) here, so
     /// an index past the end or a value no item holds is no path at all.
+    ///
+    /// Here, with no model, an index into a SET counts in the order shown.
+    /// A validator's errors and `Submission::reject_field` count in the built
+    /// model's iteration order instead (decision AR), since that is the
+    /// instance their index came from.
     pub fn push_field_error(
         &mut self,
         path: &ModelPath<T>,
         message: &str,
     ) -> Result<(), FormAccessError> {
-        let keyed = self.key_for(path);
+        self.push_field_error_counting_in(path, message, None)
+    }
+
+    /// [`push_field_error`](Self::push_field_error), with a set's index
+    /// counted in `model`'s iteration order when there is one: what
+    /// `Submission::reject_field` passes, since a server counted in the model
+    /// it was handed.
+    pub(crate) fn push_field_error_counting_in(
+        &mut self,
+        path: &ModelPath<T>,
+        message: &str,
+        model: Option<&T>,
+    ) -> Result<(), FormAccessError> {
+        let keyed = self.key_for(path, model);
         let mut this_error = ErrorsByPath::default();
         this_error.insert(keyed, vec![ValidationMessage::from(message)]);
         let unclaimed = self.distribute_errors(this_error);
@@ -431,8 +486,10 @@ impl<T: Clone + Debug + PartialEq + Facet<'static>> FormState<T> {
         }
     }
 
-    pub(crate) fn key_for(&self, path: &ModelPath<T>) -> NodePath {
-        keyed_or_as_written(path, &self.item_keys())
+    /// `path` with each index resolved to its item's key; a set's index
+    /// counts in `model`'s iteration order when given one (see `item_keys`).
+    pub(crate) fn key_for(&self, path: &ModelPath<T>, model: Option<&T>) -> NodePath {
+        keyed_or_as_written(path, &self.item_keys(model))
     }
 
     /// Answer the enum at `path`, rebuilding that subtree from the chosen

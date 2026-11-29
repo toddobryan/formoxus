@@ -511,3 +511,151 @@ fn a_server_can_reject_one_set_item_by_index() {
         some(elements_are![eq(&on_leave())])
     );
 }
+
+/// A set of scalars, through their default order: shown sorted, iterated in
+/// the `HashSet`'s own order.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Words {
+    words: HashSet<String>,
+}
+
+#[gtest]
+fn an_index_into_a_hash_set_of_strings_counts_in_its_iteration_order() {
+    fn no_b_d_or_f(w: &Words) -> Vec<ValidationError<Words>> {
+        w.words
+            .iter()
+            .enumerate()
+            .filter(|(_, word)| ["b", "d", "f"].contains(&word.as_str()))
+            .map(|(i, word)| ValidationError::at(path!(Words.words[i]), format!("Not {word}.")))
+            .collect()
+    }
+    let words = Words {
+        words: ["a", "b", "c", "d", "e", "f"]
+            .map(ToString::to_string)
+            .into(),
+    };
+    let mut form = form_for(&words, FormSpec::default().with_validator(no_b_d_or_f));
+    expect_that!(form.validate(), none());
+    let errors = form.collect_errors();
+    for (key, word) in [("#1", "b"), ("#3", "d"), ("#5", "f")] {
+        expect_that!(
+            errors.fields.get(format!("words.{key}").as_str()),
+            some(elements_are![eq(&ValidationMessage::from(format!(
+                "Not {word}."
+            )))]),
+            "{word}"
+        );
+    }
+    expect_that!(errors.fields.len(), eq(3));
+}
+
+/// A set of a unit enum, through its declared order: shown Monday,
+/// Wednesday, Friday, iterated in the `HashSet`'s own order.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Rota {
+    days: HashSet<Weekday>,
+}
+
+#[gtest]
+fn an_index_into_a_hash_set_of_a_unit_enum_counts_in_its_iteration_order() {
+    fn not_on_friday(r: &Rota) -> Vec<ValidationError<Rota>> {
+        r.days
+            .iter()
+            .enumerate()
+            .filter(|(_, day)| **day == Weekday::Friday)
+            .map(|(i, _)| ValidationError::at(path!(Rota.days[i]), "No room on Fridays."))
+            .collect()
+    }
+    let rota = Rota {
+        days: [Weekday::Monday, Weekday::Wednesday, Weekday::Friday].into(),
+    };
+    let mut form = form_for(&rota, FormSpec::default().with_validator(not_on_friday));
+    expect_that!(form.validate(), none());
+    expect_that!(
+        form.collect_errors().fields.get("days.#2"),
+        some(elements_are![eq(&ValidationMessage::from(
+            "No room on Fridays."
+        ))])
+    );
+}
+
+/// A set inside an `Option` counts the same.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Roster {
+    reserve: Option<BTreeSet<Member>>,
+}
+
+#[gtest]
+fn an_index_into_a_set_inside_an_option_counts_in_its_iteration_order() {
+    fn ada_on_leave_in_reserve(r: &Roster) -> Vec<ValidationError<Roster>> {
+        let reserve = r.reserve.as_ref().expect("the reserve is filled");
+        let i = reserve
+            .iter()
+            .position(|m| m.name == "ada")
+            .expect("ada is in reserve");
+        vec![ValidationError::at(
+            path!(Roster.reserve?[i].name),
+            "Ada is on leave.",
+        )]
+    }
+    let roster = Roster {
+        reserve: Some(crew().members),
+    };
+    let mut form = form_for(
+        &roster,
+        form! { Roster { reserve? => { sort_by: by_rank } } }
+            .with_validator(ada_on_leave_in_reserve),
+    );
+    expect_that!(form.validate(), none());
+    expect_that!(
+        form.collect_errors().fields.get("reserve.#2.name"),
+        some(elements_are![eq(&on_leave())])
+    );
+}
+
+/// A set inside an enum's chosen variant counts the same.
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Duty {
+    Crewed { members: BTreeSet<Member> },
+    Idle,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Ship {
+    duty: Duty,
+}
+
+#[gtest]
+fn an_index_into_a_set_inside_a_variant_counts_in_its_iteration_order() {
+    fn ada_on_leave_aboard(s: &Ship) -> Vec<ValidationError<Ship>> {
+        let Duty::Crewed { members } = &s.duty else {
+            return Vec::new();
+        };
+        let i = members
+            .iter()
+            .position(|m| m.name == "ada")
+            .expect("ada is aboard");
+        vec![ValidationError::at(
+            path!(Ship.duty.$Duty::Crewed.members[i].name),
+            "Ada is on leave.",
+        )]
+    }
+    let ship = Ship {
+        duty: Duty::Crewed {
+            members: crew().members,
+        },
+    };
+    let mut form = form_for(
+        &ship,
+        form! { Ship { duty.$Duty::Crewed.members => { sort_by: by_rank } } }
+            .with_validator(ada_on_leave_aboard),
+    );
+    expect_that!(form.validate(), none());
+    expect_that!(
+        form.collect_errors()
+            .fields
+            .get("duty.$Crewed.members.#2.name"),
+        some(elements_are![eq(&on_leave())])
+    );
+}

@@ -2070,8 +2070,23 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        no list holds" paragraph, with aliases, and
        `refuse_unregistered_newtype`'s doc.
 
-  - [ ] **12.3** (Todd for the recording; Claude for `path!`, tests and
-    docs) **`[i]` on a set (AR).**
+  - [x] **12.3** (Claude, at Todd's request, 2026-11-29) **Done.** No
+    untyped rebuild (`Partial::alloc_shape` is `unsafe`, which the
+    workspace denies): instead `ItemHandler::positions_of(nodes, values)`,
+    typed equality per order (`DefaultOrder` by `peek_value`,
+    `DeclaredOrder` by variant index, `CustomOrder<T>` by `T`'s `==`, each
+    item rebuilt once), and `Node::record_iteration_orders(prefix, value,
+    out)`, a no-op by default, which struct, list, option and variant nodes
+    pass down beside the model's `Peek` and a set uses to record its keys in
+    iteration order. `FormState::item_keys(model: Option<&T>)` and
+    `key_for(path, model)` lay them over the shown keys; `validate` passes
+    the model it built, `Submission::reject_field` its own
+    (`push_field_error_counting_in`). Without a model (`push_field_error`,
+    `Form::write`, a client reading errors by an indexed path) a set's
+    index still counts in the order shown, as its doc now says. Four more
+    tests beside 12.1's six: a `HashSet<String>`, a `HashSet` of a unit
+    enum, a set in an `Option`, a set in a variant; every new path
+    mutation-checked. **`[i]` on a set (AR).**
     1. **Where:** `FormState::validate` and `Submission::accept`, after the
        model is built and before the validator runs, since that instance is
        the one the validator iterates. Every set counts, nested ones

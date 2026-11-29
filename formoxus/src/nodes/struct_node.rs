@@ -10,8 +10,9 @@ use crate::path::NodePath;
 use crate::stores::{ErrorsByPath, FilesByPath, ValuesByPath};
 use crate::widgets::{FieldErrors, described_by, field_help};
 use dioxus::prelude::*;
-use facet::{Partial, ReflectError};
+use facet::{Partial, Peek, ReflectError};
 use formoxus_spec::FixedKey;
+use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
 pub struct StructNode {
@@ -147,6 +148,23 @@ impl Node for StructNode {
             }
         }
         Err(no_such_path(path))
+    }
+
+    fn record_iteration_orders(
+        &self,
+        prefix: &NodePath,
+        value: Peek<'_, 'static>,
+        out: &mut HashMap<NodePath, String>,
+    ) {
+        let nested = prefix.join(&self.name);
+        let Ok(fields) = value.into_struct() else {
+            return;
+        };
+        for n in &self.nodes {
+            if let Ok(field) = fields.field_by_name(&n.name()) {
+                n.record_iteration_orders(&nested, field, out);
+            }
+        }
     }
 
     fn paths(&self, prefix: &NodePath, drafts: Drafts, out: &mut Vec<NodePath>) {
