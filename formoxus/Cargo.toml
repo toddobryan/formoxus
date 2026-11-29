@@ -33,7 +33,7 @@ dioxus-fullstack-core = { workspace = true }
 # turn this into a formoxus feature without rereading that: a dev who forgot to
 # forward it would get a build without uploads and no error until one is sent.
 dioxus-fullstack = { workspace = true }
-facet = { workspace = true }
+facet = { workspace = true, features = ["reflect"] }
 heck = { workspace = true }
 # `serde`: `FormErrors` (inside `WireForm`) uses it for `fields`, and that
 # crosses the wire.

@@ -1960,7 +1960,13 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        where formoxus reads them, at install or build.
   - [ ] **10.2** (Claude) Expand into steps (R to T are decided).
 
-- [ ] **11.** (Todd decides, then both) **More built-in types.** Added
+- [ ] **11.** **MOVED 2026-11-29 to `formoxus/CET_PLAN.md`.** Todd decided
+      that each type comes from a crate a model can depend on, and that
+      `Email` and `Password` come first, in a new facet-only crate `cet`
+      (which box 10's constraints will join; `facetous` is retired). AJ
+      and AK below are superseded by that plan. The original text follows.
+
+      (Todd decides, then both) **More built-in types.** Added
       2026-11-26 at Todd's request: `Email(String)`, `Password(String)` and
       others Django's forms offer, so a dev does not write the same newtype,
       field and widget in every app. Under AB they would be built-ins: in

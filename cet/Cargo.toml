@@ -1,0 +1,23 @@
+[package]
+name = "cet"
+description = "Value types for plain facet models, such as an email address, that any consumer of the model can read: forms, storage, serialization"
+keywords = ["facet", "email", "password", "types"]
+categories = ["data-structures"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# facet, and nothing else. A models crate depends on this one to name its
+# types, and must not get a form library, a database or a regex engine with
+# it. formoxus always depends on it, and gives every type here a field.
+[dependencies]
+facet = { workspace = true }
+
+[dev-dependencies]
+googletest = { workspace = true }
