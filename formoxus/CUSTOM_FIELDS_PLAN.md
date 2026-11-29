@@ -2029,7 +2029,15 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        gets one error, not a second "no method named `iter`"; `path!`'s
        doc has the trap.
 
-  - [ ] **12.2** (Todd; Claude writes the messages and docs) **No tuple
+  - [x] **12.2** (Claude, at Todd's request, 2026-11-29) **Done.**
+    `refuse_unregistered_newtype` became `refuse_tuple` (every unlisted
+    tuple struct, and every plain tuple, which facet marks
+    `StructKind::Tuple`; the `newtype` line is offered only for one part
+    that has a field); `refuse_tuple_variants` runs where the walk first
+    meets an enum (`node_for_shape`'s enum arm and `nodes_for` for a root
+    enum), over every variant (facet marks a tuple variant's fields
+    `TupleStruct`); `field_named` refuses a path into a tuple; the module
+    docs list the four refusals and aliases. The 6 AP tests pass. **No tuple
     struct is a group (AP).**
     1. **Widen `refuse_unregistered_newtype`** (`build.rs:465`) to every
        tuple struct no list holds (`StructKind::TupleStruct`, any arity),

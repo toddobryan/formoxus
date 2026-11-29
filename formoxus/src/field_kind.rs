@@ -960,8 +960,10 @@ const fn primitive(name: &str) -> Kind {
     Kind::Other
 }
 
-/// A one-field tuple struct: the same test as `build::refuse_unregistered_newtype`,
-/// minus the part that needs the field's shape.
+/// A one-field tuple struct: what `build::refuse_tuple` refuses with a
+/// `newtype` line when the list does not hold it, minus the part that needs
+/// the field's shape. Every other tuple struct is refused at build too
+/// (decision AP), but only this one plausibly looks like one value to a dev.
 const fn is_newtype(shape: &Shape) -> bool {
     match &shape.ty {
         Type::User(UserType::Struct(st)) => {

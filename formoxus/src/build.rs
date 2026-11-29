@@ -197,6 +197,17 @@ fn field_named(
         _ if is_file_upload(shape) || TypeRegistry::field_in(types, shape).is_some() => Err(
             format!("`{walked}` is a `{shape}`, one input, which has no field `{name}`"),
         ),
+        // Never walked as a group (`refuse_tuple`), so a part names a node
+        // that is never built: refused here rather than silently lost.
+        Type::User(UserType::Struct(st))
+            if matches!(st.kind, StructKind::TupleStruct | StructKind::Tuple) =>
+        {
+            Err(format!(
+                "`{walked}` is a `{shape}`, a tuple, which a form builds only as one value, \
+                 through a field from a list, so it has no part `{name}` to name. Put this on \
+                 `{walked}` itself"
+            ))
+        }
         Type::User(UserType::Struct(st)) => {
             st.fields.iter().find(|f| f.name == name).ok_or_else(|| {
                 format!(
@@ -253,6 +264,7 @@ pub(crate) fn nodes_for(
             fields_from_struct(struct_type, peek, walk, prefix, optional, errors)
         }
         Type::User(UserType::Enum(enum_type)) => {
+            refuse_tuple_variants(shape, enum_type, prefix);
             fields_from_enum(enum_type, peek, walk, prefix, optional, errors)
         }
         _ => panic!("form_for only handles structs and enums, got {shape}"),
@@ -469,10 +481,11 @@ pub(crate) fn node_for_shape(
         Def::List(list_def) => list_node(list_def.t, name, peek, walk, prefix, optional, errors),
         _ => match &shape.ty {
             Type::User(UserType::Struct(st)) => {
-                refuse_unregistered_newtype(shape, st, prefix);
+                refuse_tuple(walk.types, shape, st, prefix);
                 struct_node(shape, name, peek, walk, prefix, optional, errors)
             }
             Type::User(UserType::Enum(enum_type)) => {
+                refuse_tuple_variants(shape, enum_type, prefix);
                 enum_node(enum_type, name, peek, walk, prefix, errors)
             }
             _ => panic!(
@@ -485,24 +498,42 @@ pub(crate) fn node_for_shape(
     }
 }
 
-/// Panics for a newtype over a scalar that reached the struct arm, which means
-/// nothing gave it a field: no `field:` on the path and none registered for the
-/// type. Walked as a struct it would become a fieldset around one input at
-/// `headline.0`, which is formoxus guessing at a type of the app's own, and it
-/// never guesses (decisions N and W).
+/// Panics for a tuple, of either kind, that reached the struct arm, which
+/// means nothing gave it a field: no `field:` on the path and none in the
+/// lists (decision AP). A struct is walked as a group of its NAMED fields,
+/// each name a label and a path segment; a tuple's parts have neither, so
+/// walked as a group, `Pair(u8, u8)` would be two unlabelled inputs at
+/// `pair.0` and `pair.1`. Formoxus does not guess at a type of the app's
+/// own (decisions N and W), so every tuple struct needs a list entry, whatever
+/// it wraps and however many parts it has, and a plain tuple, which has no
+/// name to list, is refused outright.
 ///
-/// **A tuple struct only, and only over a scalar.** `Config { name: String }`
-/// is an ordinary struct that has one field today; refusing it would break a
-/// form that walks it correctly. `Pair(Config)` has no single input it could
-/// be, so it stays a struct too. What is left is Rust's newtype idiom, the one
-/// case where a dev plausibly expected one input.
-fn refuse_unregistered_newtype(shape: &'static Shape, st: &StructType, prefix: &NodePath) {
-    if st.kind != StructKind::TupleStruct || st.fields.len() != 1 {
-        return;
-    }
-    let inner = st.fields[0].shape();
-    if inner.scalar_type().is_none() {
-        return;
+/// A unit struct (`struct Marker;`) is not a tuple, and is left to the
+/// struct arm, as an ordinary struct with named fields is.
+fn refuse_tuple(
+    types: Option<&'static TypeRegistry>,
+    shape: &'static Shape,
+    st: &StructType,
+    prefix: &NodePath,
+) {
+    let parts = || {
+        st.fields
+            .iter()
+            .map(|field| field.shape().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match st.kind {
+        StructKind::Tuple => panic!(
+            "{prefix}: `{shape}` is a plain tuple, which formoxus does not build: its parts \
+             have no names to label them, and it has no name to list. Declare a tuple \
+             struct, `struct Point({parts});`, use it here in its place, and list it in the \
+             `formoxus::types!` this form reads through `FormoxusTypes`: \
+             `Point => field PointField,`.",
+            parts = parts(),
+        ),
+        StructKind::TupleStruct => {}
+        StructKind::Unit | StructKind::Struct => return,
     }
     // A dev who wrote `#[facet(transparent)]` has told facet the type IS its
     // inner value, and will expect formoxus to read it that way.
@@ -514,12 +545,61 @@ fn refuse_unregistered_newtype(shape: &'static Shape, st: &StructType, prefix: &
     } else {
         String::new()
     };
+    // One part that has a field of its own: the newtype idiom, which a
+    // `newtype` line reads and writes as that part.
+    if let [only] = st.fields
+        && TypeRegistry::field_in(types, only.shape()).is_some()
+    {
+        let inner = only.shape();
+        panic!(
+            "{prefix}: `{shape}` wraps a `{inner}`, and no list gives it a field. List it in \
+             the `formoxus::types!` this form reads through `FormoxusTypes`: \
+             `{shape} => newtype {inner},` reads and writes it as its `{inner}`, and \
+             `{shape} => field YourField,` gives it a field of your own. Or, for this path \
+             alone, name a field whose `Value` is `{shape}` with `field:` in `form!`.{transparent}"
+        );
+    }
     panic!(
-        "{prefix}: `{shape}` wraps a `{inner}`, and no list gives it a field. List it in \
-         the `formoxus::types!` this form reads through `FormoxusTypes`: \
-         `{shape} => newtype {inner},` reads and writes it as its `{inner}`, and \
-         `{shape} => field YourField,` gives it a field of your own. Or, for this path \
-         alone, name a field whose `Value` is `{shape}` with `field:` in `form!`.{transparent}"
+        "{prefix}: `{shape}` is a tuple struct, `{shape}({parts})`, and no list gives it a \
+         field. Formoxus does not walk a tuple struct as a group, since its parts have no \
+         names to label them. List it in the `formoxus::types!` this form reads through \
+         `FormoxusTypes`, with a field of your own that reads and writes it as one value: \
+         `{shape} => field YourField,`. Or, for this path alone, name a field whose `Value` \
+         is `{shape}` with `field:` in `form!`.{transparent}",
+        parts = parts(),
+    )
+}
+
+/// Panics for an enum with a tuple variant of several fields, whichever
+/// variant the value holds (decision AP.3): a user can choose any variant in
+/// the browser, so refusing only the chosen one would leave a panic for the
+/// user to find. A one-field tuple variant (`Mood::Bold(Shade)`) builds, since
+/// its variant name labels its payload (AP.2).
+fn refuse_tuple_variants(shape: &'static Shape, enum_type: &EnumType, prefix: &NodePath) {
+    let Some(variant) = enum_type
+        .variants
+        .iter()
+        // facet marks a tuple variant's fields `TupleStruct`, as it does a
+        // tuple struct's; `Tuple` is a plain tuple's.
+        .find(|v| v.data.kind == StructKind::TupleStruct && v.data.fields.len() > 1)
+    else {
+        return;
+    };
+    let name = variant.name;
+    let parts = variant
+        .data
+        .fields
+        .iter()
+        .map(|field| field.shape().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    panic!(
+        "{prefix}: `{shape}::{name}` is a tuple variant with several fields, `{name}({parts})`, \
+         which formoxus does not build: its parts have no names to label them. Make it a \
+         struct variant, `{name} {{ … }}`, which names each part; or give it one payload, a \
+         tuple struct of your own listed in the `formoxus::types!` this form reads through \
+         `FormoxusTypes` with a field that reads and writes it: `{name}(YourType)`, with \
+         `YourType => field YourField,`."
     )
 }
 

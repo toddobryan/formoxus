@@ -41,12 +41,36 @@
 //! it, and a `Markdown(String)` needs an entry like any other type of the
 //! app's own.
 //!
-//! A type no list holds is read by its shape: a struct is a group of
-//! fields, an enum a choice of its variants, a `Vec` a list of items. Building
-//! a form refuses two kinds of unlisted type, with a panic naming the path
-//! and the type and giving the line to add: a one-field tuple struct around a
-//! `String`, `bool` or number, and anything formoxus cannot build at all
-//! (an array, a `usize`).
+//! A type no list holds is read by its shape: a struct is a group of its
+//! named fields, each name a label and a path segment; an enum is a choice of
+//! its variants; a `Vec` is a list of items. Building a form refuses what has
+//! no names to read that way, with a panic naming the path and the type and
+//! giving the line to add:
+//!
+//! 1. **Every tuple struct**, whatever it wraps and however many parts it has
+//!    (`Pair(u8, u8)`, `Wrapper(Config)`). A tuple's parts have no names, so
+//!    listed, it is one value, a leaf, read and written by its field, which
+//!    is how any tuple struct gets into a form, even
+//!    `Address(u32, String, String)`. A newtype whose part has a field takes
+//!    `T => newtype V`; any tuple struct takes `T => field F`.
+//! 2. **A plain tuple**, `(u8, u8)`, which has no name to list, so it is not
+//!    handled at all: declare a tuple struct and list that. `types!` refuses
+//!    a plain tuple entry.
+//! 3. **A tuple variant with several fields**, `Rgb(u8, u8, u8)`, whichever
+//!    variant the model holds. A struct variant, `Rgb { r: u8, g: u8, b: u8 }`,
+//!    names its parts; or the payload can be one listed tuple struct,
+//!    `Rgb(Color)`. A tuple variant with ONE field builds, since the variant's
+//!    name labels it.
+//! 4. Anything formoxus cannot build at all (an array, a `usize`).
+//!
+//! A path into a tuple struct's part, `path!(Model.pair.0)`, is refused when
+//! the spec is written, since that part is never built.
+//!
+//! **An alias is not a type.** Rust replaces `type Date = String;` with
+//! `String` before anything sees it, so a `Date` reads exactly as a `String`
+//! everywhere, and a list entry for one collides with the built-in `String`
+//! (rustc's E0119). A type that reads differently needs a name of its own:
+//! `struct Date(String);`, listed.
 //!
 //! # `FormoxusTypes`
 //!
