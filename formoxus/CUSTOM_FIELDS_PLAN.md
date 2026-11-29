@@ -1857,7 +1857,14 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
       FormoxusTypes;` where its forms are, and `install()` only if it has
       `replace` lines. `MarkdownWidget` waits on box 6's widget entries.
 
-- [ ] **9.** (Todd) Merge, and close #28.
+      **Deferred 2026-11-29 (Todd):** done when apcsp is next opened, not as
+      part of this branch. What it needs, and the breakage to expect first
+      (an unlisted `Markdown` or `ChoiceId` panics when its form is built),
+      is in apcsp's `.claude/memory/formoxus_custom_fields_adoption.md`.
+
+- [x] **9.** (Todd) Merge, and close #28. Done 2026-11-29 by Claude, at
+      Todd's request: fast-forwarded into `main`, #28 closed, branch
+      `custom-fields` deleted locally and on origin.
 
 - [ ] **10.** (Claude, then Todd) **Model constraints in a neutral vocabulary.**
       Asked by Todd 2026-11-25: facts about the model that any consumer cares
