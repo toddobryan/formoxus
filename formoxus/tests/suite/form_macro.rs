@@ -576,11 +576,12 @@ fn a_nested_block_applies_each_entry_under_its_prefix() {
     expect_that!(html, not(contains_substring(r#"type="checkbox""#)));
 }
 
-/// A tuple variant, whose fields are named by index.
+/// A one-field tuple variant, whose field is named by index, `.0`. (One with
+/// several fields is refused at build, decision AP.3.)
 #[derive(Facet, Clone, Debug, PartialEq)]
 #[repr(u8)]
 enum Reading {
-    Pair(String, u32),
+    Count(u32),
     Blank,
 }
 
@@ -594,12 +595,11 @@ fn TupleVariantFields() -> Element {
     use_form(|| {
         form_for(
             &Meter {
-                reading: Reading::Pair("north".to_string(), 7),
+                reading: Reading::Count(7),
             },
             form! {
                 Meter {
-                    reading.$Reading::Pair.0 => { label: "Where" },
-                    reading.$Reading::Pair.1 => { widget: number, min: 3 },
+                    reading.$Reading::Count.0 => { label: "How many", widget: number, min: 3 },
                 }
             },
         )
@@ -613,7 +613,7 @@ fn a_tuple_variant_field_is_named_by_index() {
     // `match`: it is a setting typed by the field, so a wrong type would not
     // have compiled.
     let html = render_to_html(TupleVariantFields);
-    expect_that!(html, contains_substring("Where"));
+    expect_that!(html, contains_substring("How many"));
     expect_that!(html, contains_substring("min=3"));
 }
 

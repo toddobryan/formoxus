@@ -1995,8 +1995,39 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
       CLAUDE.md's vocabulary and memory (G, 2026-11-27: not before). In AP,
       AR, AQ order: the smallest first, and AQ's browser test last.
 
-  - [ ] **12.1** (Claude) Tests first for 12.2 and 12.3, failing until they
-    are built.
+  - [x] **12.1** (Claude) Tests first for 12.2 and 12.3, failing until they
+    are built. **Done 2026-11-29: 12 fail, by design, everything else
+    passes.**
+    1. **AP (12.2), 6 failing:** in `newtypes.rs`, `Pair(Config)` (the old
+       `a_newtype_around_a_non_scalar_is_still_a_struct`, flipped),
+       `Couple(u8, u8)`, a plain `(u8, u8)` field, and a path into a tuple
+       struct's part (`with_label(&path!(Dance.couple.0), …)`, refused at
+       the builder); in `submissions.rs`, `Brush::Rgb(u8, u8, u8)`, chosen
+       and NOT chosen. **The second asks more than 12.2.3 said:** refuse a
+       several-field tuple variant whichever variant the model holds,
+       since a user can choose it in the browser later, where the panic
+       would be the user's. So the check belongs where the enum is first
+       met (`VariantNode`'s build, over `enum_type.variants`), not where
+       the chosen variant's fields are built. Passing already and kept:
+       a listed `Span(u8, u8)` is one leaf and round-trips; `Pen::Width`
+       and `form_macro`'s `Reading::Count(u32)` (was `Pair(String, u32)`)
+       are one-field variants. Also done, being macro work: `types!`
+       refuses a plain tuple entry (golden `types_plain_tuple_entry`). The
+       messages the tests expect are in their asserts; Claude rewords
+       them in 12.2.4 if Todd's wording differs.
+    2. **AR (12.3), 6 failing,** in `set_item_errors.rs`: a `BTreeSet` and
+       a `HashSet` of `Member`s shown by `sort_by` rank while iterating by
+       name; through `validate`, `Submission::accept`, a whole item
+       (`[i]` at the end), a set inside a list item, and
+       **`Submission::reject_field`, which 12.3.1 did not list**: a server
+       iterates `submission.model()`, the instance formoxus built, so the
+       recorded keys must survive on the `Submission` too. Also done (Claude's
+       half of 12.3.4): `path!` takes `[i]` on a set (`path::Indexable` for
+       `BTreeSet` and `HashSet`, its message now "a `Vec` or a set"); the
+       golden `path_index_on_a_set` became `path_index_not_a_collection`;
+       `walk` projects `[i]` through `Indexable` too, so a non-collection
+       gets one error, not a second "no method named `iter`"; `path!`'s
+       doc has the trap.
 
   - [ ] **12.2** (Todd; Claude writes the messages and docs) **No tuple
     struct is a group (AP).**

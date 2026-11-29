@@ -293,6 +293,24 @@ impl Parse for Entry {
             input.parse::<Ident>()?;
         }
         let ty: Type = input.parse()?;
+        // A plain tuple has no name to list or to write a field for (decision
+        // AP.1); a unit `()` is not a tuple anyone would list either.
+        if let Type::Tuple(tuple) = &ty {
+            let example = tuple
+                .elems
+                .iter()
+                .map(|part| quote!(#part).to_string().replace(' ', ""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(syn::Error::new_spanned(
+                &ty,
+                format!(
+                    "a plain tuple cannot be listed: it has no name for the list or a field to \
+                     name. Declare a tuple struct, `struct Point({example});`, use it in the \
+                     model, and list that: `Point => field PointField`"
+                ),
+            ));
+        }
         input.parse::<Token![=>]>()?;
         // `replace krate::T => widget W`: the widget alone.
         if input.fork().parse::<Ident>().is_ok_and(|i| i == "widget") {

@@ -5,8 +5,8 @@
 //! model or a `FormErrors` comes back. Nothing here needs a Dioxus runtime,
 //! which is the property that makes the whole approach work.
 
-use super::across_the_wire;
 use super::models::{Shape, Title};
+use super::{across_the_wire, panic_message};
 use facet::Facet;
 use formoxus::path::NodePath;
 use formoxus::{prelude::*, stores::ValuesByPath};
@@ -301,13 +301,27 @@ struct Sketch {
     shape: Shape,
 }
 
-/// Tuple variants, which build exactly as struct variants do, with fields
-/// named `0`, `1`, ….
+/// A one-field tuple variant, whose variant name labels its payload, so it
+/// builds as a struct variant does, with the field named `0` (decision AP.2).
 #[derive(Facet, Clone, Debug, PartialEq)]
 #[repr(u8)]
 enum Pen {
     Width(f64),
+    Plain,
+}
+
+/// A tuple variant with several fields, whose parts have no names to label
+/// them: refused when the form is built (decision AP.3).
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Brush {
+    Width(f64),
     Rgb(u8, u8, u8),
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Painting {
+    brush: Brush,
 }
 
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -365,15 +379,43 @@ fn a_struct_variant_survives_the_wire() {
 }
 
 #[gtest]
-fn a_tuple_variant_survives_the_wire() {
+fn a_one_field_tuple_variant_survives_the_wire() {
     let one = Stroke {
         pen: Pen::Width(1.5),
     };
-    let three = Stroke {
-        pen: Pen::Rgb(255, 128, 0),
-    };
     expect_that!(across_the_wire(&one), ok(eq(&one)));
-    expect_that!(across_the_wire(&three), ok(eq(&three)));
+}
+
+/// The message names the path, the enum and the variant, with the two ways
+/// out: a struct variant, or one listed tuple struct as its payload.
+fn refused_brush(brush: Brush) -> String {
+    panic_message(|| {
+        let _ = form_for(&Painting { brush }, FormSpec::default());
+    })
+}
+
+#[gtest]
+fn a_tuple_variant_with_several_fields_is_refused_when_the_form_is_built() {
+    expect_that!(
+        refused_brush(Brush::Rgb(255, 128, 0)),
+        all![
+            starts_with("brush: "),
+            contains_substring("`Brush::Rgb`"),
+            contains_substring("struct variant"),
+            contains_substring("types!"),
+        ]
+    );
+}
+
+/// Refused whichever variant the model holds: a user could choose `Rgb` in
+/// the browser, so a form that builds with `Width` chosen would panic later,
+/// for the user rather than the dev.
+#[gtest]
+fn a_tuple_variant_with_several_fields_is_refused_even_when_not_chosen() {
+    expect_that!(
+        refused_brush(Brush::Width(1.5)),
+        contains_substring("`Brush::Rgb`")
+    );
 }
 
 /// The spelling, pinned: the name at the enum's own path, for both kinds. A

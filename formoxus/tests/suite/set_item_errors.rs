@@ -1,11 +1,14 @@
-//! An error on ONE item of a set, named by its value: `path!(Model.set[= v])`.
+//! An error on ONE item of a set, named by its value, `path!(Model.set[= v])`,
+//! or by its index, `path!(Model.set[i])`.
 //!
-//! A set's items are unique by value, so a value names one, where an index
-//! could not: a set's order in the model need not be the order it is shown
-//! in. The cases are a dev's own checks the field cannot make itself, such as
-//! a choice that stopped being legal, a retired tag, or a day with no room.
-//! (A value outside a set's static `choices:` is refused by the field; see
-//! the last section.)
+//! A set's items are unique by value, so a value names one. An index names
+//! one too, for any item type, but a set's order in the model need not be the
+//! order it is shown in, so it counts in the order the validator iterates the
+//! instance formoxus handed it (decision AR, the last section). The cases are
+//! a dev's own checks the field cannot make itself, such as a choice that
+//! stopped being legal, a retired tag, or a day with no room. (A value
+//! outside a set's static `choices:` is refused by the field; see that
+//! section.)
 
 use super::{ONE_SAVED_CHOICE_GONE, render_to_html};
 use dioxus::prelude::*;
@@ -14,6 +17,7 @@ use formoxus::nodes::{Edit, ItemValue};
 use formoxus::path::NodePath;
 use formoxus::prelude::*;
 use googletest::prelude::*;
+use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashSet};
 
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -289,5 +293,221 @@ fn a_saved_item_outside_the_choices_is_dropped_with_a_notice_on_the_set() {
         some(eq(&Picked {
             cities: ["BOS"].map(String::from).into(),
         }))
+    );
+}
+
+// ── By index, in the validator's own order (decision AR) ─────────────────
+//
+// `[i]` counts the items as the validator iterates them, in the instance
+// formoxus built and handed it, which formoxus records as it builds it
+// (`CUSTOM_FIELDS_PLAN.md` 12.3). Every crew here is SHOWN by rank, highest
+// first (bob #0, cy #1, ada #2), while a `BTreeSet` iterates by `Ord`, which
+// is by name (ada, bob, cy): so an index counted in shown order names the
+// wrong member, and these fail until the recording exists.
+
+/// Ordered by name first, as the derive orders by field.
+#[derive(Facet, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct Member {
+    name: String,
+    rank: u8,
+}
+
+fn member(name: &str, rank: u8) -> Member {
+    Member {
+        name: name.to_string(),
+        rank,
+    }
+}
+
+fn by_rank(a: &Member, b: &Member) -> Ordering {
+    b.rank.cmp(&a.rank)
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Crew {
+    members: BTreeSet<Member>,
+}
+
+fn crew() -> Crew {
+    Crew {
+        members: [member("ada", 1), member("bob", 3), member("cy", 2)]
+            .into_iter()
+            .collect(),
+    }
+}
+
+/// Ada is on leave: found by iterating, as a validator does, and named by
+/// her position in that iteration.
+fn ada_on_leave(c: &Crew) -> Vec<ValidationError<Crew>> {
+    c.members
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.name == "ada")
+        .map(|(i, _)| ValidationError::at(path!(Crew.members[i].name), "Ada is on leave."))
+        .collect()
+}
+
+fn crew_spec() -> FormSpec<Crew> {
+    form! { Crew { members => { sort_by: by_rank } } }
+}
+
+fn on_leave() -> ValidationMessage {
+    ValidationMessage::from("Ada is on leave.")
+}
+
+/// In the browser: `validate` builds the model, then runs the validator over
+/// that instance.
+#[gtest]
+fn an_index_into_a_btree_set_counts_in_its_iteration_order() {
+    let mut form = form_for(&crew(), crew_spec().with_validator(ada_on_leave));
+    expect_that!(form.validate(), none());
+    let errors = form.collect_errors();
+    expect_that!(
+        errors.fields.get("members.#2.name"),
+        some(elements_are![eq(&on_leave())])
+    );
+    expect_that!(errors.fields.len(), eq(1));
+    expect_that!(errors.form, is_empty());
+}
+
+/// On the server: `Submission::accept` builds the model from the wire, and
+/// the validator iterates that one.
+#[gtest]
+fn an_index_into_a_set_lands_on_its_item_in_submission_accept() {
+    let wire = WireForm::from_model(&crew(), crew_spec());
+    let refused = Submission::accept(crew_spec().with_validator(ada_on_leave), wire.values())
+        .expect_err("ada is on leave");
+    expect_that!(
+        refused.fields.get("members.#2.name"),
+        some(elements_are![eq(&on_leave())])
+    );
+    expect_that!(refused.fields.len(), eq(1));
+}
+
+/// An index may end the path, naming the item itself.
+#[gtest]
+fn an_index_may_name_the_whole_set_item() {
+    fn ada_is_whole(c: &Crew) -> Vec<ValidationError<Crew>> {
+        let i = c
+            .members
+            .iter()
+            .position(|m| m.name == "ada")
+            .expect("ada is in the crew");
+        vec![ValidationError::at(
+            path!(Crew.members[i]),
+            "Ada is on leave.",
+        )]
+    }
+    let mut form = form_for(&crew(), crew_spec().with_validator(ada_is_whole));
+    expect_that!(form.validate(), none());
+    expect_that!(
+        form.collect_errors().fields.get("members.#2"),
+        some(elements_are![eq(&on_leave())])
+    );
+}
+
+/// A `HashSet` iterates in an order of its own, which the recording follows
+/// whatever it is. Six members, two flagged, so an index counted in shown
+/// order is unlikely to land right by chance.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Squad {
+    members: HashSet<Member>,
+}
+
+fn squad_spec() -> FormSpec<Squad> {
+    form! { Squad { members => { sort_by: by_rank } } }
+}
+
+fn odd_ranks_on_leave(s: &Squad) -> Vec<ValidationError<Squad>> {
+    s.members
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.rank % 2 == 1)
+        .map(|(i, m)| {
+            ValidationError::at(
+                path!(Squad.members[i].name),
+                format!("{} is on leave.", m.name),
+            )
+        })
+        .collect()
+}
+
+#[gtest]
+fn an_index_into_a_hash_set_counts_in_its_iteration_order() {
+    let squad = Squad {
+        members: [6, 5, 4, 3, 2, 1]
+            .map(|rank| member(&format!("m{rank}"), rank))
+            .into_iter()
+            .collect(),
+    };
+    let mut form = form_for(&squad, squad_spec().with_validator(odd_ranks_on_leave));
+    expect_that!(form.validate(), none());
+    // Shown by rank, highest first: m6 #0, m5 #1, … m1 #5.
+    let errors = form.collect_errors();
+    for (key, name) in [("#1", "m5"), ("#3", "m3"), ("#5", "m1")] {
+        expect_that!(
+            errors.fields.get(format!("members.{key}.name").as_str()),
+            some(elements_are![eq(&ValidationMessage::from(format!(
+                "{name} is on leave."
+            )))]),
+            "{name}"
+        );
+    }
+    expect_that!(errors.fields.len(), eq(3));
+}
+
+/// A set inside a list item counts too: each item's set is recorded under
+/// that item's key.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Fleet {
+    crews: Vec<Crew>,
+}
+
+#[gtest]
+fn an_index_into_a_set_inside_a_list_item_counts_in_that_sets_order() {
+    fn ada_on_leave_in_the_second_crew(f: &Fleet) -> Vec<ValidationError<Fleet>> {
+        let i = f.crews[1]
+            .members
+            .iter()
+            .position(|m| m.name == "ada")
+            .expect("ada is in the second crew");
+        vec![ValidationError::at(
+            path!(Fleet.crews[1].members[i].name),
+            "Ada is on leave.",
+        )]
+    }
+    let fleet = Fleet {
+        crews: vec![crew(), crew()],
+    };
+    let mut form = form_for(
+        &fleet,
+        form! { Fleet { crews[].members => { sort_by: by_rank } } }
+            .with_validator(ada_on_leave_in_the_second_crew),
+    );
+    expect_that!(form.validate(), none());
+    let errors = form.collect_errors();
+    expect_that!(
+        errors.fields.get("crews.#1.members.#2.name"),
+        some(elements_are![eq(&on_leave())])
+    );
+    expect_that!(errors.fields.len(), eq(1));
+}
+
+/// A server that iterates the accepted model and rejects one member by index
+/// names the item the form shows, as a validator does.
+#[gtest]
+fn a_server_can_reject_one_set_item_by_index() {
+    let wire = WireForm::from_model(&crew(), crew_spec());
+    let submission = Submission::accept(crew_spec(), wire.values()).expect("the crew is valid");
+    let i = submission
+        .model()
+        .members
+        .iter()
+        .position(|m| m.name == "ada")
+        .expect("ada is in the crew");
+    let rejected = submission.reject_field(&path!(Crew.members[i].name), "Ada is on leave.");
+    expect_that!(
+        rejected.errors().fields.get("members.#2.name"),
+        some(elements_are![eq(&on_leave())])
     );
 }

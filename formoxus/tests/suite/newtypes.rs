@@ -40,6 +40,7 @@ formoxus::types! {
     Note => newtype String,
     Count => newtype u32,
     Motto => field Newtype<Motto, MottoString>,
+    Span => field SpanField,
 }
 use NewtypeTypes as FormoxusTypes;
 
@@ -73,8 +74,8 @@ struct Tally {
 }
 
 /// A one-field tuple struct around something that ISN'T a scalar, registered
-/// by nothing. No single input could carry it, so it stays a struct, with
-/// nothing to panic about.
+/// by nothing. Walked as a group it would be a fieldset at `pair.0` with no
+/// label, so it is refused like any tuple struct no list holds (decision AP).
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Pair(Config);
 
@@ -132,10 +133,146 @@ fn a_one_field_named_struct_is_still_a_struct() {
     expect_that!(paths_of(&form), elements_are![eq("config.name")]);
 }
 
+// ── A tuple struct is never a group (decision AP) ────────────────────────
+//
+// A group needs names: each of a struct's fields is a label and a path
+// segment, and a tuple's parts have neither. So any tuple struct no list
+// holds is refused, whatever it wraps and however many parts it has, and a
+// plain tuple is refused outright (`CUSTOM_FIELDS_PLAN.md` 12.2).
+
+/// Around a struct, which has no field of its own: the way out is a field of
+/// the dev's own, since there is no inner field to wrap.
 #[gtest]
-fn a_newtype_around_a_non_scalar_is_still_a_struct() {
-    let form = empty_form::<HasPair>(FormSpec::default().with_types(NewtypeTypes::registry()));
-    expect_that!(paths_of(&form), elements_are![eq("pair.0.name")]);
+fn a_tuple_struct_around_a_struct_is_refused_naming_the_type() {
+    let message = panic_message(|| {
+        let _ = empty_form::<HasPair>(FormSpec::default().with_types(NewtypeTypes::registry()));
+    });
+    expect_that!(
+        message,
+        all![
+            starts_with("pair: "),
+            contains_substring("`Pair`"),
+            contains_substring("types!"),
+            contains_substring("Pair => field YourField"),
+            not(contains_substring("newtype")),
+            contains_substring("field:"),
+        ]
+    );
+}
+
+/// Two parts, no list entry.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Couple(u8, u8);
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Dance {
+    couple: Couple,
+}
+
+#[gtest]
+fn a_tuple_struct_of_several_parts_is_refused_naming_the_type() {
+    let message = panic_message(|| {
+        let _ = empty_form::<Dance>(FormSpec::default().with_types(NewtypeTypes::registry()));
+    });
+    expect_that!(
+        message,
+        all![
+            starts_with("couple: "),
+            contains_substring("`Couple`"),
+            contains_substring("Couple => field YourField"),
+            not(contains_substring("newtype")),
+        ]
+    );
+}
+
+/// A plain tuple has no name to list, so the way out is to give it one.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Plot {
+    point: (u8, u8),
+}
+
+#[gtest]
+fn a_plain_tuple_is_refused_saying_to_declare_a_tuple_struct() {
+    let message = panic_message(|| {
+        let _ = empty_form::<Plot>(FormSpec::default().with_types(NewtypeTypes::registry()));
+    });
+    expect_that!(
+        message,
+        all![
+            starts_with("point: "),
+            contains_substring("(u8, u8)"),
+            contains_substring("tuple struct"),
+            contains_substring("types!"),
+        ]
+    );
+}
+
+/// A path into a tuple struct's part names something that is never built,
+/// so it is refused where the spec is written, as a path into a listed
+/// type's fields is, rather than silently lost.
+#[gtest]
+fn a_path_into_a_tuple_structs_part_is_refused() {
+    let message = panic_message(|| {
+        let _ = FormSpec::<Dance>::default().with_label(&path!(Dance.couple.0), "Lead");
+    });
+    expect_that!(
+        message,
+        all![contains_substring("couple"), contains_substring("`Couple`")]
+    );
+}
+
+/// The way in: listed with a field of the dev's own, a tuple struct of any
+/// arity is one value, a leaf, read and written as its field's text.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Span(u8, u8);
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct SpanField;
+
+impl Field for SpanField {
+    type Value = Span;
+    type Context = ();
+    const KIND: FieldType = FieldType::Text;
+
+    fn parse(&self, raw: &str) -> std::result::Result<Span, ValidationMessage> {
+        let (from, to) = raw
+            .split_once('-')
+            .ok_or_else(|| ValidationMessage::from("Write it as from-to."))?;
+        let number = |part: &str| {
+            part.trim()
+                .parse()
+                .map_err(|_| ValidationMessage::from("Each end is a number."))
+        };
+        Ok(Span(number(from)?, number(to)?))
+    }
+
+    fn format(&self, span: &Span) -> String {
+        format!("{}-{}", span.0, span.1)
+    }
+
+    fn default_widget(&self, _optional: bool) -> AnyWidget {
+        formoxus::widgets::TextInput.into()
+    }
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Shift {
+    hours: Span,
+}
+
+#[gtest]
+fn a_listed_tuple_struct_of_several_parts_is_one_leaf_and_round_trips() {
+    let shift = Shift { hours: Span(9, 17) };
+    let form = form_for(
+        &shift,
+        FormSpec::default().with_types(NewtypeTypes::registry()),
+    );
+    expect_that!(paths_of(&form), elements_are![eq("hours")]);
+    expect_that!(value_at(&form, "hours"), some(eq("9-17")));
+    expect_that!(
+        across_the_wire_with(NewtypeTypes::registry(), &shift),
+        ok(eq(&shift))
+    );
 }
 
 // ── An unregistered newtype is not guessed at (decisions N and W) ────────

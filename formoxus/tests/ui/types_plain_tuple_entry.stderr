@@ -1,0 +1,5 @@
+error: a plain tuple cannot be listed: it has no name for the list or a field to name. Declare a tuple struct, `struct Point(u8, String);`, use it in the model, and list that: `Point => field PointField`
+ --> tests/ui/types_plain_tuple_entry.rs:6:5
+  |
+6 |     (u8, String) => field PairField,
+  |     ^^^^^^^^^^^^

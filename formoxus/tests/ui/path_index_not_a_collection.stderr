@@ -1,0 +1,23 @@
+error[E0277]: `[i]` names one item of a `Vec` or a set, and `Venue` is neither
+  --> tests/ui/path_index_not_a_collection.rs:19:25
+   |
+19 |     let _ = path!(Event.venue[i]);
+   |                         ^^^^^ not a `Vec` or a set
+   |
+help: the trait `formoxus::path::Indexable` is not implemented for `Venue`
+  --> tests/ui/path_index_not_a_collection.rs:8:1
+   |
+ 8 | struct Venue {
+   | ^^^^^^^^^^^^
+   = note: `[i]` counts the items of a list or a set; to name a field inside a struct, write its name: `.field`
+help: the following other types implement trait `formoxus::path::Indexable`
+  --> src/path.rs
+   |
+   | impl<T> Indexable for Vec<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<T>`
+...
+   | impl<T> Indexable for BTreeSet<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `BTreeSet<T>`
+...
+   | impl<T, S> Indexable for HashSet<T, S> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `HashSet<T, S>`

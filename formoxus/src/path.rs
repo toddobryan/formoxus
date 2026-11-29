@@ -377,30 +377,47 @@ impl Borrow<str> for NodePath {
 }
 
 /// What [`path!`](macro@crate::path)'s witness reads a `[i]` segment's items
-/// through (`Indexable::items`, never called at run time): only a `Vec` has
-/// it, so `[i]` on anything else fails to compile, with this trait's message.
+/// through (`Indexable::items`, never called at run time): a `Vec` or a set,
+/// so `[i]` on anything else fails to compile, with this trait's message.
 ///
-/// Only a `Vec`, because an index has to mean the same item to the validator
-/// that computed it and to the form that places its error. A `Vec` is built in
-/// the order its items are shown. A `HashSet` iterates in no fixed order, and
-/// a `BTreeSet` by `Ord`, which a set's `sort_by` can disagree with.
+/// An index has to mean the same item to the validator that computed it and
+/// to the form that places its error. A `Vec` is built in the order its items
+/// are shown. A set is not (a `HashSet` iterates in no fixed order, and a
+/// `BTreeSet` by `Ord`, which a set's `sort_by` can disagree with), so for a
+/// set the index counts in the order the validator iterates the instance
+/// formoxus handed it (decision AR): formoxus builds that instance, and
+/// records each set's items in its iteration order as it does.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
-    message = "`[i]` names one item of a `Vec`, and `{Self}` is not one",
-    label = "not a `Vec`",
-    note = "a set iterates in an order that need not be the order its items are shown in, \
-            so an index into one could name the wrong item; put the error on the set itself"
+    message = "`[i]` names one item of a `Vec` or a set, and `{Self}` is neither",
+    label = "not a `Vec` or a set",
+    note = "`[i]` counts the items of a list or a set; to name a field inside a struct, write \
+            its name: `.field`"
 )]
 pub trait Indexable {
     #[doc(hidden)]
     type Item;
     #[doc(hidden)]
-    fn items(&self) -> std::slice::Iter<'_, Self::Item>;
+    fn items(&self) -> impl Iterator<Item = &Self::Item>;
 }
 
 impl<T> Indexable for Vec<T> {
     type Item = T;
-    fn items(&self) -> std::slice::Iter<'_, T> {
+    fn items(&self) -> impl Iterator<Item = &T> {
+        self.iter()
+    }
+}
+
+impl<T> Indexable for BTreeSet<T> {
+    type Item = T;
+    fn items(&self) -> impl Iterator<Item = &T> {
+        self.iter()
+    }
+}
+
+impl<T, S> Indexable for HashSet<T, S> {
+    type Item = T;
+    fn items(&self) -> impl Iterator<Item = &T> {
         self.iter()
     }
 }

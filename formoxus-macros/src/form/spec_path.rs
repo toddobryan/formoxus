@@ -508,9 +508,9 @@ fn probe_suffixes(
         }
         // One item is checked as every item is, by a loop, since the index
         // is a run-time value the witness cannot evaluate. What `[i]` adds is
-        // that the field is a `Vec`: a set's iteration order need not be
-        // the order its items are shown in, so an index into one would name
-        // the wrong item. `path::Indexable` is only a `Vec`, and says so.
+        // that the field holds items to count: a `Vec` or a set
+        // (`path::Indexable`, which says so for anything else). A set's
+        // index counts in the built model's iteration order (decision AR).
         // The value is checked, not looped over: a set's item is a leaf, so
         // `[= value]` is the path's end, and what it adds is that the field
         // is a set and the value one of its items (`path::ItemOf`).
@@ -671,7 +671,16 @@ fn walk(
             match suffix {
                 Suffix::Each | Suffix::At(_) | Suffix::Value(_) => {
                     before_items(&place, span);
-                    let iter = quote_spanned! { span=> #place.iter() };
+                    // `[i]` through `Indexable`, as the witness reads it, so
+                    // on something that holds no items the two report one
+                    // error, `Indexable`'s, rather than a second, bare
+                    // "no method named `iter`".
+                    let iter = if matches!(suffix, Suffix::At(_)) {
+                        let held = crate::form::respan(quote!(&#place), span);
+                        quote_spanned! { span=> ::formoxus::path::Indexable::items(#held) }
+                    } else {
+                        quote_spanned! { span=> #place.iter() }
+                    };
                     place = quote! { (*::formoxus::field_kind::item(#iter)) };
                 }
                 Suffix::Some if last_segment && i == suffixes.len() - 1 && !peel_last => {}

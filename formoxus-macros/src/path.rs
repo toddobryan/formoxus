@@ -155,7 +155,7 @@ mod tests {
     }
 
     /// `[i]` names one item: the key is built at run time from the index, and
-    /// the witness checks the field is a `Vec` (`path::Indexable`).
+    /// the witness checks the field holds items, a `Vec` or a set (`path::Indexable`).
     #[gtest]
     fn an_index_builds_the_key_at_run_time() {
         let out = expand(quote! { Assignment.groups[i].$Group::Random.set[j + 1] });

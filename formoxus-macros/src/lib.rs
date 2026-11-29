@@ -59,15 +59,22 @@ pub fn form(input: TokenStream) -> TokenStream {
 /// variant (`Model.shape.$Shape::Circle.radius`, keyed
 /// `shape.$Circle.radius`), whether or not a `form!` names it.
 ///
-/// **One item of a `Vec`, by index:** `Model.groups[g].$Group::Random.set[q]`,
-/// where each index is any `usize` expression, evaluated where the path is
-/// written. For an error about that one item, from a `validator:` or a
-/// server: the index counts the items as the model has them, which for a
-/// `Vec` is the order shown, and the form turns it into the item's key when
-/// it places the error, wherever moves and removals have left the item. An
-/// index past the end names no item, so the error is shown with the form's
-/// own. Only on a `Vec`: a set iterates in an order that need not be the
-/// order it is shown in, so `[i]` on one does not compile.
+/// **One item of a `Vec` or a set, by index:**
+/// `Model.groups[g].$Group::Random.set[q]`, where each index is any `usize`
+/// expression, evaluated where the path is written. For an error about that
+/// one item, from a `validator:` or a server: the index counts the items as
+/// the model has them, and the form turns it into the item's key when it
+/// places the error, wherever moves and removals have left the item. An index
+/// past the end names no item, so the error is shown with the form's own.
+///
+/// For a `Vec`, the model's order is the order shown. A set's need not be
+/// (a `HashSet` iterates in no fixed order, a `BTreeSet` by `Ord`, and its
+/// `sort_by` can show it in another), so for a set the index counts in the
+/// order the model formoxus built iterates: the one a `validator:` is handed,
+/// and the one `Submission::model` returns. **Count in that instance.** A
+/// validator that iterates a copy of a `HashSet` it made itself may count in
+/// another order and name the wrong item; a `BTreeSet` iterates by `Ord`, so
+/// any copy of one agrees.
 ///
 /// **One item of a set, by value:** `Model.tags[= "rust"]` or
 /// `Model.days[= &day]`, a reference to the value (or to what the items
@@ -77,6 +84,9 @@ pub fn form(input: TokenStream) -> TokenStream {
 /// value no item holds names none, so the error is shown with the form's
 /// own. Only on a set: a `Vec` can hold a value twice. `form!` takes only
 /// `[]`, since its settings apply to every item.
+///
+/// For a set of anything but leaves (structs, lists, sets), an index is the
+/// way to name one item, and it may go on into it: `Model.crew[i].name`.
 ///
 /// ```ignore
 /// fn one_group_per_question(a: &Assignment) -> Vec<ValidationError<Assignment>> {
