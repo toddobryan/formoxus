@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-**BUILT 2026-11-27** (the guide is `type_registry.rs`'s module docs). **Widgets, 2026-11-29 (box 6, AX-BA):** an entry may end `, widget W`; `TypeKinds::WIDGETS` carries each listed widget's `ACCEPTS`/`ACCEPTS_OPTIONAL`/`TAKES_CHOICES` as data, so `form!` checks it per NAMED path (unnamed paths and `field: local` only at build). Gotcha: the run-time `widget_for` check forgot `HAS_CHOICES` (6.6). **DECIDED 2026-11-26: CUSTOM_FIELDS_PLAN decision AB** — per-crate `types!`
+**BUILT 2026-11-27** (the guide is `type_registry.rs`'s module docs). **Widgets, 2026-11-29 (box 6, AX-BA):** an entry may end `, widget W`; `TypeKinds::WIDGETS` carries each listed widget's `ACCEPTS`/`ACCEPTS_OPTIONAL`/`TAKES_CHOICES` as data, so `form!` checks it per NAMED path (unnamed paths and `field: local` only at build). Gotcha (fixed 6.6): the run-time `widget_for`/`field_for` checks once forgot `HAS_CHOICES`; the one rule is now `AnyWidget::renders`. **DECIDED 2026-11-26: CUSTOM_FIELDS_PLAN decision AB** — per-crate `types!`
 lists, libraries by replay, each form carries its list, the app's list
 installed as OVERRIDES (order: path's own > installed > form's list >
 built-ins), an override never reaches a configured path, a `replace` with a

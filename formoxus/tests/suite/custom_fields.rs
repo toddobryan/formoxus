@@ -626,17 +626,16 @@ fn registering_the_field_after_a_widget_it_cannot_use_panics_too() {
 
 /// A widget that takes its field through choices renders a `ChoiceField`
 /// whatever its `KIND` (decision AU.2), as `types!` already allows at compile
-/// time: the fixture's `Grade => field GradeChoice, widget select`. The
-/// registry's own check asks only the `KIND`, so building that list panics.
+/// time: the fixture's `Grade => field GradeChoice, widget select`, so the
+/// registry's own check lets it through too. Until 2026-11-29 it asked only
+/// the `KIND`, and building that list panicked (`CUSTOM_FIELDS_PLAN.md` 6.6).
 #[gtest]
-#[ignore = "bug, found 2026-11-29: `widget_for` and `field_for` ignore `HAS_CHOICES`"]
 fn a_chooser_over_a_choice_field_registers() {
-    let _ = formoxus_fixture_lib::GradeTypes::registry();
+    let _ = formoxus_fixture_lib::FixtureTypes::registry();
 }
 
 /// The same, in the other order: `field_for` after the widget.
 #[gtest]
-#[ignore = "bug, found 2026-11-29: `widget_for` and `field_for` ignore `HAS_CHOICES`"]
 fn a_choice_field_registers_under_a_chooser_given_first() {
     let _ = TypeRegistry::new()
         .widget_for::<formoxus_fixture_lib::Grade>(formoxus::widgets::Select)

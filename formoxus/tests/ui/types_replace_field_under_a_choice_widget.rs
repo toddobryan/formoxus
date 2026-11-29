@@ -31,7 +31,7 @@ impl Field for TypedGrade {
 
 formoxus::types! {
     struct AppTypes;
-    include formoxus_fixture_lib::GradeTypes;
+    include formoxus_fixture_lib::FixtureTypes;
     replace formoxus_fixture_lib::Grade => field TypedGrade,
 }
 

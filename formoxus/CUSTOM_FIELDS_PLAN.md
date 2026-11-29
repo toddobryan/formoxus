@@ -1600,7 +1600,7 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        offer is refused; and, with the server's list changed between load
        and submit, sees AW.2's message.
 
-- [ ] **6.** (Todd; Claude for 6.1, 6.2, 6.4's macros and 6.5) The per-type widget, chosen at build
+- [x] **6.** (Todd; Claude for 6.1, 6.2, 6.4's macros, 6.5 and 6.6) The per-type widget, chosen at build
       (P), as an entry in `types!` (AB.10.7). Rewritten 2026-11-28 by
       Claude, when the old box had only the folded 6.1 and the lookup, and
       nothing said what a widget entry is. Decisions AX to BA, decided by
@@ -1608,9 +1608,9 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
       render-time version of 2026-11-24 is in `a8463e0`, and the 6.1 that AM
       folded in is in `ff71ef6`.
 
-      **6.1 to 6.5 DONE 2026-11-29**: `types!` takes `, widget W`, every
-      form reads it, and `form!` checks it per path. Open: 6.6, a bug in
-      the registry's own widget check that 6.5's tests found.
+      **DONE 2026-11-29**: `types!` takes `, widget W`, every form reads
+      it, and `form!` checks it per path. 6.6 fixed a bug in the
+      registry's own widget check that 6.5's tests found.
 
   - [x] **6.1** (Claude, at Todd's request: the macros are Claude's)
     **`types!` takes `, widget W` (AX).** **DONE 2026-11-28.** As written
@@ -1792,8 +1792,11 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
        the build-time messages of 6.3.3. Memory: the type-registry note and
        the handoff.
 
-  - [ ] **6.6** (Todd) **The registry's widget check ignores choices.
-    Found 2026-11-29 by 6.5.** `TypeRegistry::widget_for` asserts
+  - [x] **6.6** (Claude, at Todd's request) **Done 2026-11-29**: the rule
+    is `AnyWidget::renders(kind, has_choices)`, used by `widget_for`,
+    `field_for` and `LeafArgs::node`; `FieldInfo` keeps `has_choices`; the
+    two tests run, and `Grade` is back in `FixtureTypes`. **The registry's
+    widget check ignores choices. Found 2026-11-29 by 6.5.** `TypeRegistry::widget_for` asserts
     `widget.accepts().contains(field_type)`, and `add_to_registry`'s
     mirror for a field registered after its widget does the same. Neither
     asks `TAKES_CHOICES && HAS_CHOICES`, which `types!` (AM), `form!` and
@@ -1804,8 +1807,7 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
     `field_type`, and both asserts use the same rule as `node`. Pinned by
     two ignored tests in `custom_fields.rs`,
     `a_chooser_over_a_choice_field_registers` and
-    `a_choice_field_registers_under_a_chooser_given_first`; un-ignore them,
-    and the fixture's `GradeTypes` can then join `FixtureTypes`.
+    `a_choice_field_registers_under_a_chooser_given_first`.
 
 - [ ] **7.** (Claude) Everything compiles and passes: suite, examples, e2e. A
       gallery example and an e2e pair (a time limit typed as `1h15m` that

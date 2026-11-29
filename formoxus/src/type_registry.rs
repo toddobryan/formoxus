@@ -288,9 +288,10 @@ impl TypeRegistry {
     ///
     /// If the type is built in (a `String`, a `bool` or a number), since a
     /// built-in reads the same in every form (decision AF); if the type
-    /// already has a field; or if its registered widget's
-    /// [`ACCEPTS`](crate::widgets::LeafWidget::ACCEPTS) lacks this field's
-    /// [`KIND`](crate::field::Field::KIND). The message names the type.
+    /// already has a field; or if its registered widget cannot render this
+    /// field: its [`ACCEPTS`](crate::widgets::LeafWidget::ACCEPTS) lacks the
+    /// field's [`KIND`](crate::field::Field::KIND), and it does not take the
+    /// field's choices. The message names the type.
     #[must_use]
     pub fn field_for<F: Field + Send + Sync>(mut self, field: F) -> Self {
         let shape = F::Value::SHAPE;
@@ -305,7 +306,7 @@ impl TypeRegistry {
             panic!("`{shape}` already has a field in this registry, and a type can have only one");
         } else if let Some(widget) = registered.widget.as_ref() {
             assert!(
-                widget.accepts().contains(F::KIND),
+                widget.renders(F::KIND, F::HAS_CHOICES),
                 "`{shape}`'s widget, `{}`, cannot render its field, which reads {:?}",
                 widget.name(),
                 F::KIND
@@ -331,6 +332,7 @@ impl TypeRegistry {
         let formatter = field.clone();
         registered.field = Some(FieldInfo {
             field_type: F::KIND,
+            has_choices: F::HAS_CHOICES,
             node_ctor: NodeCtor::for_field(field),
             format_value: Arc::new(move |value: Peek<'_, '_>| {
                 let value = value
@@ -352,10 +354,11 @@ impl TypeRegistry {
     ///
     /// # Panics
     ///
-    /// If `T` already has a widget, or if the widget's
-    /// [`ACCEPTS`](crate::widgets::LeafWidget::ACCEPTS) lacks the
-    /// [`KIND`](crate::field::Field::KIND) of the field registered for `T`.
-    /// The message names the type and the widget.
+    /// If `T` already has a widget, or if the widget cannot render the field
+    /// registered for `T`: its
+    /// [`ACCEPTS`](crate::widgets::LeafWidget::ACCEPTS) lacks the field's
+    /// [`KIND`](crate::field::Field::KIND), and it does not take the field's
+    /// choices. The message names the type and the widget.
     #[must_use]
     pub fn widget_for<T: Facet<'static>>(mut self, widget: impl LeafWidget) -> Self {
         let shape = T::SHAPE;
@@ -367,9 +370,10 @@ impl TypeRegistry {
                  only one",
                 widget.name()
             );
-        } else if let Some(field_type) = registered.field.as_ref().map(|tac| tac.field_type) {
+        } else if let Some(field) = registered.field.as_ref() {
+            let field_type = field.field_type;
             assert!(
-                widget.accepts().contains(field_type),
+                widget.renders(field_type, field.has_choices),
                 "`{shape}`'s widget, `{}`, cannot render its field, which reads {field_type:?}",
                 widget.name()
             );
@@ -427,10 +431,11 @@ pub(crate) struct Registered {
 
 /// A registered field, erased: `Field` cannot be a trait object (it has an
 /// associated type, an associated const and an `impl Future` method), so the
-/// field lives inside the constructor, and its `KIND` is copied out beside
-/// it for the widget check.
+/// field lives inside the constructor, and its `KIND` and `HAS_CHOICES` are
+/// copied out beside it for the widget check.
 pub(crate) struct FieldInfo {
     pub(crate) field_type: FieldType,
+    pub(crate) has_choices: bool,
     pub(crate) node_ctor: NodeCtor,
     pub(crate) format_value:
         Arc<dyn for<'mem, 'facet> Fn(Peek<'mem, 'facet>) -> String + Send + Sync>,
@@ -440,6 +445,7 @@ impl Debug for FieldInfo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FieldInfo")
             .field("field_type", &self.field_type)
+            .field("has_choices", &self.has_choices)
             .field("node_ctor", &self.node_ctor)
             .field("format_value", &"Fn(Field::Value) -> String")
             .finish()

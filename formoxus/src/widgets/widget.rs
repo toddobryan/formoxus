@@ -14,7 +14,7 @@ use std::{any::Any, fmt::Debug};
 // Dioxus's `Element`, what `render` returns. The attribute table's is
 // `formoxus_spec::HtmlElement`, named apart so the two never need an alias.
 use dioxus::prelude::Element;
-use formoxus_spec::{AttrSet, FieldTypeSet, Tag};
+use formoxus_spec::{AttrSet, FieldType, FieldTypeSet, Tag};
 
 use crate::field_attrs::FieldAttrs;
 use crate::widgets::SetWidgetProps;
@@ -216,6 +216,15 @@ impl AnyWidget {
     /// check: whether it can render an `Option`'s inside.
     pub(crate) fn accepts_optional(&self) -> bool {
         self.0.accepts_optional()
+    }
+    /// Whether this widget renders a field that reads `kind`: `kind` is in
+    /// its `ACCEPTS`, or it takes choices and the field offers them
+    /// (`has_choices`, the field's `HAS_CHOICES`). The run-time form of the
+    /// rule `form!` and `types!` check at compile time, once, for every
+    /// run-time check: a leaf as it is built, and a registry pairing a type's
+    /// field with its widget.
+    pub(crate) fn renders(&self, kind: FieldType, has_choices: bool) -> bool {
+        self.accepts().contains(kind) || (self.takes_choices() && has_choices)
     }
 }
 impl<LW: LeafWidget> From<LW> for AnyWidget {

@@ -98,7 +98,7 @@ impl LeafArgs<'_> {
         // Each message says where the widget came from, so a dev is not sent
         // looking for a `widget:` that is not there.
         assert!(
-            widget.accepts().contains(F::KIND) || (widget.takes_choices() && F::HAS_CHOICES),
+            widget.renders(F::KIND, F::HAS_CHOICES),
             "{}",
             from.cannot_render::<F>(self.path, &widget, self.shape),
         );

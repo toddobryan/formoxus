@@ -24,11 +24,7 @@
 //! 6. [`Grade`] is chosen from a list, through [`GradeChoice`], under
 //!    `select`: a widget that renders its field only through the field's
 //!    choices, so a `replace` that gives it a field without them is refused
-//!    (AY.2, the golden `types_replace_field_under_a_choice_widget`). It is
-//!    in a list of its own, [`GradeTypes`], which nothing builds at run time:
-//!    `TypeRegistry::widget_for` refuses a widget that takes its field
-//!    through choices (`CUSTOM_FIELDS_PLAN.md` 6.5, found 2026-11-29), so
-//!    building it would panic.
+//!    (AY.2, the golden `types_replace_field_under_a_choice_widget`).
 
 use facet::Facet;
 use formoxus::attrs::FieldType;
@@ -72,10 +68,6 @@ formoxus::types! {
     Badge => newtype String,
     Stamp => newtype String,
     Crest => newtype String, widget textarea,
-}
-
-formoxus::types! {
-    pub struct GradeTypes;
     Grade => field GradeChoice, widget select,
 }
 
