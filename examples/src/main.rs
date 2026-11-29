@@ -19,6 +19,7 @@ use dioxus::prelude::*;
 
 mod examples;
 mod test_forms;
+mod types;
 
 use test_forms::TestForm;
 

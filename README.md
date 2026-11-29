@@ -10,9 +10,8 @@ There is no parallel "form" type to keep in sync with the model, and no
 `FromStr`/`Display` bounds to satisfy: values convert through facet's own
 vtables.
 
-> **Status: pre-release.** Not yet published to crates.io. The API is still
-> moving, and some declarable widgets are not implemented — see
-> [What isn't done](#what-isnt-done) before adopting it.
+> **Status: pre-release.** Not yet published to crates.io, and the API is
+> still moving — see [What isn't done](#what-isnt-done) before adopting it.
 
 ## Example
 
@@ -127,6 +126,31 @@ async fn change_password(
 failure has no path: it lands in `errors().form`, and would otherwise read as
 success.
 
+## Types of your own
+
+Nothing in `struct TimeLimit(u32)` says the user types `1h15m`, and the model
+stays plain, so the app says it once, in a list:
+
+```rust,ignore
+formoxus::types! {
+    pub struct AppTypes;
+    TimeLimit => field TimeLimitField,           // your own `Field`: parse, format, kind
+    Markdown => newtype String, widget textarea, // read as the `String` it holds
+}
+
+// in each module whose forms meet them
+use crate::types::AppTypes as FormoxusTypes;
+```
+
+Every `form!` in that module then reads a `TimeLimit` through
+`TimeLimitField`, wherever it sits: a field, an `Option`, a list or set item,
+a variant's field. `form!` checks each widget against the field's kind at
+compile time, and the spec carries the list, so the server rebuilding a
+submitted form reads it too, with nothing installed. A library declares its
+own `pub` list, and an app `include`s it and may `replace` an entry. One path
+can still name its own field, `limit => { field: MinutesOnly }`, which wins
+over the list. The full guide is the `type_registry` module's docs.
+
 ## What isn't done
 
 Being explicit, since this is pre-release:
@@ -145,11 +169,11 @@ Being explicit, since this is pre-release:
   own line unless its items are an enum without data, whose variants are the
   choices; beside one, `adder:`, `item:` and `feedback:` are refused. A
   widget for a single value on a set is refused too, and says to write `tags[]`
-  to give every item one. `file` renders nothing yet and is refused by name. A
-  `FormSpec` built by hand, without `form!`, gets the same refusals when the
-  form is built: a widget that cannot render its field's type or an `Option`,
-  and an attribute that does not apply.
-- **No file upload**, which is the `file` widget above.
+  to give every item one. `file` goes only on a `FileUpload`, and a
+  `FileUpload` takes no other widget. A `FormSpec` built by hand, without
+  `form!`, gets the same refusals when the form is built: a widget that cannot
+  render its field's type or an `Option`, and an attribute that does not
+  apply.
 - **An error that appears as a field loses focus moves what is below it.**
   Clicking a button just below a field with a bad value blurs the field on
   the press, and its error renders before the release, so the button can move

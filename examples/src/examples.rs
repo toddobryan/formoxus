@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+mod app_types;
 mod basics;
 mod lists;
 mod live;
@@ -88,6 +89,12 @@ pub fn Gallery() -> Element {
             title: "Lists inside a list",
             note: "Quiz sections: a list of enums, each kind holding a list of questions. Move a section and its questions go with it; each list has its own ↑/↓ and Add.",
             lists::NestedSections {},
+        }
+
+        Example {
+            title: "Types of the app's own",
+            note: "A time limit held in seconds and typed as 1h15m, and Markdown in a textarea. The model only derives Facet; one list in the app says how each type reads, and every form that meets the type, in a field, an Option or a list item, reads it that way. Try 75m, or a bare 90, and Save.",
+            app_types::TimedQuiz {},
         }
     }
 }

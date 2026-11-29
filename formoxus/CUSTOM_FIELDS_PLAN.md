@@ -1177,7 +1177,7 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
      `choices:` on `Ref`); run against a stubbed copy, all 16 `field:` tests pass.
      `just ci` green (1624), with the line still commented out.
 
-- [ ] **5.** (Todd, with Claude on tests, `form!`'s side and every message a
+- [x] **5.** (Todd, with Claude on tests, `form!`'s side and every message a
       dev reads) The type registry, built as AB: a `types!` list per app or
       library, which `form!` and `path!` read through the `FormoxusTypes` in
       scope, plus the `replace` lines an app installs as overrides. Pruned
@@ -1809,9 +1809,32 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
     `a_chooser_over_a_choice_field_registers` and
     `a_choice_field_registers_under_a_chooser_given_first`.
 
-- [ ] **7.** (Claude) Everything compiles and passes: suite, examples, e2e. A
+- [x] **7.** (Claude) Everything compiles and passes: suite, examples, e2e. A
       gallery example and an e2e pair (a time limit typed as `1h15m` that
       survives a submit). Docs, memory, and a comment on #28.
+
+      **Done 2026-11-29.**
+
+  1. **The app's list** is `examples/src/types.rs`: `AppTypes` with
+     `TimeLimit => field TimeLimitField` and `Markdown => newtype String,
+     widget textarea`. The gallery and the test form share it, the way an
+     app's modules would.
+  2. **The gallery example** is `examples/src/examples/app_types.rs`, "Types
+     of the app's own". It edits a saved quiz, so each time shows as the
+     field formats it: a `TimeLimit`, an `Option<TimeLimit>`, a list of
+     sections that each hold one, and `Markdown` in a textarea.
+  3. **The e2e tests** are at `/t/time-limit` (a `time_limit` module inside
+     `test_forms.rs`, so the list's `use` reaches only that form) and in
+     `e2e/tests/time_limit.rs`. Three tests:
+     1. `1h15m` reaches a server function as 4500 seconds and is still
+        there afterwards.
+     2. `75m` and `60m` come back as `1h15m` and `1h`. The server replies
+        with `WireForm::from_model`. When the mutation echoes the wire
+        instead, exactly this test fails.
+     3. A bare `90` is refused with the field's own message, and nothing is
+        sent.
+  4. **Docs:** a "Types of your own" section in the README. The full guide
+     stays in the `type_registry` module docs.
 
 - [ ] **8.** (Todd) apcsp: `Facet` (and `#[repr(u8)]` on the enums) for
       `AssignmentData`, `AssignmentSettings`, `AssignmentLatePolicy` and

@@ -69,6 +69,7 @@ pub fn TestForm(slug: String) -> Element {
         "upload-server-limit" => rsx! { UploadServerLimit {} },
         "choices-resource" => rsx! { ChoicesResource {} },
         "choices-server-future" => rsx! { ChoicesServerFuture {} },
+        "time-limit" => rsx! { TimeLimitForm {} },
         other => rsx! {
             main { class: "container",
                 h1 { "No such test form" }
@@ -1506,3 +1507,93 @@ fn ChoicesServerFuture() -> Element {
         None => rsx! { p { id: "loading", "Loading the questions..." } },
     }
 }
+
+// ── time-limit ───────────────────────────────────────────────────────────
+
+/// A type of the app's own, read through the app's list
+/// (`CUSTOM_FIELDS_PLAN.md` box 7). In a module of its own, so the list's
+/// `use` reaches only this form.
+mod time_limit {
+    use super::Harness;
+    use crate::types::TimeLimit;
+    use dioxus::prelude::*;
+    use facet::Facet;
+    use formoxus::prelude::*;
+
+    use crate::types::AppTypes as FormoxusTypes;
+
+    #[derive(Facet, Clone, Debug, PartialEq)]
+    pub(super) struct Timed {
+        limit: TimeLimit,
+        grace: Option<TimeLimit>,
+    }
+
+    /// Called on both sides, so the server reads the list the page did,
+    /// with nothing installed.
+    fn timed_form() -> FormSpec<Timed> {
+        form! { Timed { buttons: { save: { type: submit } } } }
+    }
+
+    /// The seconds, or "none". Server only: the page shows the server's line.
+    #[cfg(feature = "server")]
+    fn seconds(limit: Option<&TimeLimit>) -> String {
+        limit.map_or_else(|| "none".to_string(), |l| format!("{} seconds", l.0))
+    }
+
+    /// The server rebuilds the form, parses the text again, and answers
+    /// with the model written back out, so the page shows the server's
+    /// own text for each time.
+    #[post("/api/t/time-limit")]
+    #[allow(
+        clippy::unused_async,
+        reason = "a server function is async, whatever its body"
+    )]
+    async fn submit_timed(
+        wire: WireForm<Timed>,
+    ) -> Result<(WireForm<Timed>, String), ServerFnError> {
+        Ok(match Submission::accept(timed_form(), wire.values()) {
+            Ok(sub) => {
+                let model = sub.into_model();
+                let line = format!(
+                    "accepted {}, grace {}",
+                    seconds(Some(&model.limit)),
+                    seconds(model.grace.as_ref())
+                );
+                (WireForm::from_model(&model, timed_form()), line)
+            }
+            Err(errors) => (WireForm::from_errors(errors), "rejected".to_string()),
+        })
+    }
+
+    /// A time limit typed as `1h15m` and an optional one, sent to a server
+    /// function; `#report` is the server's line, empty until a reply.
+    #[component]
+    pub(super) fn TimeLimitForm() -> Element {
+        let mut submitted = use_signal(String::new);
+        let mut report = use_signal(String::new);
+        let form = use_form(|| empty_form(timed_form()));
+        rsx! {
+            Harness {
+                title: "time-limit".to_string(),
+                note: "A TimeLimit(u32) held in seconds, typed as 1h15m through the app's types! list, and an optional one. The server reads the text again and answers with the model written back out: 75m comes back as 1h15m. A bare 90 is refused.".to_string(),
+                submitted: submitted(),
+                {
+                    form.render(using_fns! {
+                        save: move |model: Timed| async move {
+                            submitted.set(format!("{model:#?}"));
+                            match submit_timed(form.to_wire()).await {
+                                Ok((wire, line)) => {
+                                    let _ = form.absorb(wire);
+                                    report.set(line);
+                                }
+                                Err(e) => report.set(format!("SERVER_ERROR {e}")),
+                            }
+                        },
+                    })
+                }
+                pre { id: "report", "{report}" }
+            }
+        }
+    }
+}
+use time_limit::TimeLimitForm;
