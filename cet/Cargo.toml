@@ -24,4 +24,6 @@ facet = { workspace = true }
 htmlmail = { version = "0.1.1" }
 
 [dev-dependencies]
+# Test-only: `Partial`, to prove facet itself refuses a bad `Email`.
+facet = { workspace = true, features = ["reflect"] }
 googletest = { workspace = true }

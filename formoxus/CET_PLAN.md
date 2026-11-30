@@ -316,6 +316,16 @@ J. **Box 10 moves into `cet` (a note, not a decision to make now).** The
 - [ ] **3b.** (Todd) `Email`, `EmailError` and `Password` in `cet`, as
       decided in D to G. `htmlmail` is already in `cet/Cargo.toml`.
 
+      **Progress 2026-11-29:** Todd wrote `Email` and `EmailError`
+      (`cet/src/email.rs`). Claude wrote its tests, `cet/tests/email.rs`:
+      16 of them, all green. They cover the accept and refuse tables, the
+      length limits, `local` and `domain`, case kept as typed, a set of
+      emails, the message, and facet itself refusing a bad `Email` nested
+      in a model. Mutation-checked: splitting at the wrong character,
+      dropping `invariants` and trimming in `new` each fail exactly one
+      test. `cet` gained a test-only `facet` with `reflect`. Left:
+      `Password`, and the docs on each item (Claude's).
+
 - [ ] **3c.** (Todd and Claude) Talk about the attributes (decision J)
       before going on.
 

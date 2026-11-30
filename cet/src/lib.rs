@@ -16,3 +16,6 @@
 //! [formoxus](https://github.com/toddobryan/formoxus) gives every type here
 //! a field and a widget, so a model holding one becomes a form with nothing
 //! more to write.
+mod email;
+
+pub use email::{Email, EmailError};

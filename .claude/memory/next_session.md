@@ -21,8 +21,11 @@ leaks it, Deref reads it silently) answered in the plan. Box 3a DONE: empty
 green, uncommitted. Then D DECIDED: `Email::new` calls `htmlmail::is_valid` (in `cet/Cargo.toml`,
 uncommitted). Branch `cet`, `ee24f6d` committed, not pushed. apcsp note
 `replace_password_with_cet.md` written, NOT committed (permission check
-blocked an unasked commit+push). F DECIDED too, so A-I all decided. NEXT: Todd writes `Email`/`Password`
-(3b), then 3c (talk about the attributes).
+blocked an unasked commit+push). F DECIDED too, so A-I all decided. `e300941` committed. Then Todd wrote
+`Email` (`cet/src/email.rs`); I reviewed it (bare `invariants` needs `= fn`,
+split at `'a'` bug) and wrote `cet/tests/email.rs` (16, green,
+mutation-checked), uncommitted. NEXT: Todd writes `Password`, I write the
+docs, then 3c (talk about the attributes).
 
 ## ▶ 2026-11-29 latest: box 7 DONE
 
