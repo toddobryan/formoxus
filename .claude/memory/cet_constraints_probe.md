@@ -37,4 +37,12 @@ to `cet::__attr!`. Which constraints it will carry is
    model field's constraints (decision S: duplicate = compile error).
 7. NOT compile-time: regex syntax of `pattern` (needs a proc macro), `min > max`.
 
+8. **The spelling is `#[facet(cet::…)]`, DECIDED by Todd 2026-12-04**
+   (MODEL_CONSTRAINTS_PLAN decision M). A bare `#[cet(…)]` is rustc's
+   "cannot find attribute" (facet's derive declares only the `facet`
+   helper), and a key with no namespace, `#[facet(min = 3)]`, goes to
+   `::facet::__attr!` by an absolute path, so no import reaches it. A
+   rewriting `#[cet::model]` macro would work; Todd ruled it out as not
+   worth it. `use cet as c;` + `c::min` works but is not recommended.
+
 Relates to [[facet-validate-crate]], [[models-stay-plain]], [[facet-proxy-hook]].

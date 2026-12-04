@@ -1,6 +1,7 @@
 # `cet`: value types for plain models, and formoxus's fields for them
 
-Status: 2026-12-04. A to I all DECIDED by Todd on 2026-11-29; boxes 1 to 6 done; 7 (merge) is Todd's.
+Status: 2026-12-04. DONE: A to I decided, boxes 1 to 7 done, merged into `main`.
+The constraints of K to Q are built in `MODEL_CONSTRAINTS_PLAN.md`.
 K to Q (which constraints live on the model, from `CUSTOM_FIELDS_PLAN.md`
 box 10) DECIDED 2026-12-04, recorded here, built in a later plan.
 This plan replaces `CUSTOM_FIELDS_PLAN.md` box 11 ("More built-in types").
@@ -527,4 +528,6 @@ Q. **DECIDED: in `table!` and `form!`, never on the model.**
       named `cet` (3a). Memory: `facetous_probe.md` became
       `cet_constraints_probe.md`, its text saying `cet`.
 
-- [ ] **7.** (Todd) Merge.
+- [x] **7.** (Todd) Merge. Done 2026-12-04 by Claude at Todd's request:
+      `cet` fast-forwarded into `main` at `f96d024`, not pushed. The model
+      constraints (K to Q) continue in `formoxus/MODEL_CONSTRAINTS_PLAN.md`.
