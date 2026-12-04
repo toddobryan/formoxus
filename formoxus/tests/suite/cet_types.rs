@@ -243,7 +243,9 @@ fn form_for_never_writes_a_password_into_the_page() {
     expect_that!(html, not(contains_substring("hunter2")));
 }
 
-/// Nor does a server's reply, which is the model's wire form.
+/// Nor does a server's reply, which is the model's wire form. It sends the
+/// password's path as `""`, not nothing, so `Form::absorb` empties a box the
+/// user typed into.
 #[gtest]
 fn from_model_never_sends_a_password() {
     let wire = WireForm::from_model(&login(), form! { Login {} });
@@ -251,6 +253,7 @@ fn from_model_never_sends_a_password() {
         wire.values().get(&NodePath::new("email")),
         some(eq("ada@example.org"))
     );
+    expect_that!(wire.values().get(&NodePath::new("password")), some(eq("")));
     expect_that!(
         wire.values()
             .values()

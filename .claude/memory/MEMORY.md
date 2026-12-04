@@ -3,7 +3,7 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here** — this file is truncated past ~24KB.
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — **2026-11-29**: #28 MERGED+closed; box 11 became `formoxus/CET_PLAN.md` (A-C, E-I decided; empty `cet/` crate built; Todd writes Email/Password next); box 10 joins `cet` later
+- [**START HERE: next session**](next_session.md) — **2026-12-04**: on `cet`, CET_PLAN boxes 1-6 DONE (Email + Password are built-ins, /t/login e2e, gallery, README); constraint placement decided (K-Q), not built; next box 7, Todd merges
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
 - [Straight double quotes](feedback_straight_quotes.md) — emitted text quotes values as `Remove "x"`, never curly or single; HTML tests see `&#34;`
@@ -61,7 +61,7 @@
 - [facet proxy hook](facet_proxy_hook.md) — REJECTED for formoxus 2026-11-25 (models stay plain). PROVEN 2026-11-23: `#[facet(formoxus::proxy = String)]` + TryFrom = own text form; own `formoxus::field` attr works too; launch contexts miss server fns
 - [facet 0.50 compatibility](facet_050_compatibility.md) — 0.50.0-rc.7 is a drop-in; stay on 0.46.5 until stable
 - [facet-validate crate](facet_validate_crate.md) — facet 0.50-only consumer-agnostic field constraints (min/max i64, lengths, regex, custom); fields only, not types; formoxus could read them
-- [facetous probe](facetous_probe.md) — PROVEN 2026-11-25: hand-written `facetous::__attr!` types constraints by the field; misuse = compile errors; const fn reads them
+- [cet constraints probe](cet_constraints_probe.md) — PROVEN 2026-11-25 (as `facetous`, now `cet`): hand-written `cet::__attr!` types constraints by the field; misuse = compile errors; const fn reads them; NOT built yet
 
 ## Widgets, choices, attributes
 - [Widget table & what a Choice is](widget_table_and_choice.md) — unrenderable (kind, widget) pairs are compile errors; shape choice vs value choice

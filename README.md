@@ -126,6 +126,38 @@ async fn change_password(
 failure has no path: it lands in `errors().form`, and would otherwise read as
 success.
 
+## Email addresses and passwords
+
+A model that says `email: String` can't say it holds an address, so formoxus
+reads two types from
+[`cet`](https://github.com/toddobryan/formoxus/tree/main/cet), a small crate
+that depends only on facet, which a models crate can depend on without
+pulling in a form library:
+
+```rust,ignore
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Login {
+    email: cet::Email,
+    password: cet::Password,
+}
+
+let spec = form! { Login { buttons: { log_in: { type: submit } } } };
+```
+
+Both are built in, so nothing is listed:
+
+- **`Email`** renders `type="email"`, is trimmed, and is checked by the rule
+  the browser uses, so a bad address is refused with "Enter an email address,
+  like name@example.com." on both sides. Its `String` is private, so an
+  `Email` that exists is valid, even one facet-json built.
+- **`Password`** renders `type="password"`, is never trimmed, and is never
+  written back into a page: neither `form_for` nor `WireForm::from_model`
+  fills its box. Editing a saved model means typing it again, so a model
+  where blank keeps the old one holds an `Option<Password>`. It prints as
+  `Password("***")` and is read with `expose()`.
+
+Both take a `String`'s `min_length`, `max_length` and `pattern`.
+
 ## Types of your own
 
 Nothing in `struct TimeLimit(u32)` says the user types `1h15m`, and the model

@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+mod account;
 mod app_types;
 mod basics;
 mod lists;
@@ -89,6 +90,12 @@ pub fn Gallery() -> Element {
             title: "Lists inside a list",
             note: "Quiz sections: a list of enums, each kind holding a list of questions. Move a section and its questions go with it; each list has its own ↑/↓ and Add.",
             lists::NestedSections {},
+        }
+
+        Example {
+            title: "An email address and passwords",
+            note: "A saved account opened for editing. The model holds a cet::Email and two cet::Passwords and says nothing else; each renders its own input. The address comes back filled in, the passwords never do, though the saved account has one. Blank for the new password keeps the old one (an Option). Try a bad address, or spaces around a password, and Save.",
+            account::AccountSettings {},
         }
 
         Example {

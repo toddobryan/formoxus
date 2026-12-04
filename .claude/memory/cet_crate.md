@@ -22,7 +22,7 @@ formoxus ([[models-stay-plain]]).
    `email: cet::Email` in a model just works. A new `cet` type gets its
    formoxus field in the same change. Box 10's neutral
    constraints move into it too (`#[facet(cet::min = 3)]`), so the name
-   `facetous` ([[facetous-probe]]) is retired.
+   `facetous` ([[cet-constraints-probe]]) is retired.
 3. **The name:** Todd's, after rejecting `facetous` ("something short and
    easy") and considering `fdesc`. Known snags, accepted: CET is also
    Central European Time, and it sounds like "set". "We can change the

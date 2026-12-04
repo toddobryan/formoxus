@@ -16,6 +16,9 @@ workspace = true
 
 [dependencies]
 formoxus = { path = "../formoxus" }
+# `Email` and `Password`, which a model names through `cet` and formoxus
+# reads as built-ins (`/t/login`, the gallery's account form).
+cet = { workspace = true }
 dioxus = { workspace = true, features = ["fullstack", "router"] }
 facet = { workspace = true }
 # Server only: the delay in `/t/choices-*`'s list, which a page that rendered

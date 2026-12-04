@@ -1,6 +1,6 @@
 # `cet`: value types for plain models, and formoxus's fields for them
 
-Status: 2026-12-04. A to I all DECIDED by Todd on 2026-11-29; boxes 1 to 5 done.
+Status: 2026-12-04. A to I all DECIDED by Todd on 2026-11-29; boxes 1 to 6 done; 7 (merge) is Todd's.
 K to Q (which constraints live on the model, from `CUSTOM_FIELDS_PLAN.md`
 box 10) DECIDED 2026-12-04, recorded here, built in a later plan.
 This plan replaces `CUSTOM_FIELDS_PLAN.md` box 11 ("More built-in types").
@@ -492,10 +492,39 @@ Q. **DECIDED: in `table!` and `form!`, never on the model.**
       Five goldens gained the two new impls in rustc's lists, and four set
       goldens the new message. `just ci` green: 1839 tests.
 
-- [ ] **6.** (Claude) A test form and e2e pair (`/t/login`: a bad address
+- [x] **6.** (Claude) A test form and e2e pair (`/t/login`: a bad address
       blocked by the browser and, with browser validation off, refused by
       the server; the password box empty after a rejected submit), a
       gallery example, the README, CLAUDE.md's workspace layout, and
       memory (`facetous` renamed to `cet`).
+
+      **Done 2026-12-04 by Claude.** `/t/login` and `/t/login-novalidate`
+      (`examples/src/test_forms.rs`, `mod login`, a server function that
+      answers with `WireForm::from_model`) and `e2e/tests/login.rs`, three
+      tests: the browser blocks `nope`; with its check off, formoxus shows
+      `EmailError`'s message; and a login reaches the server with the
+      password's spaces (8 characters, not 6), `#submitted` shows
+      `Password("***")`, and the reply empties the password box while the
+      address stays. Mutation-checked: a `PasswordField` that writes the
+      password back fails the last. Full e2e 97/97.
+
+      Two places this differs from the box's words. (a) "Refused by the
+      server" with browser validation off: formoxus's own client-side check
+      refuses first, through the same `EmailField`, so the request is never
+      sent; the server's refusal is the suite's
+      `the_server_refuses_a_bad_address_too`. (b) "The password box empty
+      after a REJECTED submit" is not what happens, and was never what G
+      meant in a page that keeps its own state: a rejection replies
+      `WireForm::from_errors`, which carries no values, so `absorb` leaves
+      the box as typed. Nothing is written INTO the page either way, which
+      is G's point. An ACCEPTED reply from `from_model` sends the
+      password's path as `""` (pinned in the suite), and that empties it.
+
+      Gallery: "An email address and passwords" (`examples/src/examples/
+      account.rs`), a saved account opened with `form_for`: the address
+      comes back, both passwords stay blank. README: "Email addresses and
+      passwords", before "Types of your own". CLAUDE.md's layout already
+      named `cet` (3a). Memory: `facetous_probe.md` became
+      `cet_constraints_probe.md`, its text saying `cet`.
 
 - [ ] **7.** (Todd) Merge.

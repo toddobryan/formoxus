@@ -70,6 +70,8 @@ pub fn TestForm(slug: String) -> Element {
         "choices-resource" => rsx! { ChoicesResource {} },
         "choices-server-future" => rsx! { ChoicesServerFuture {} },
         "time-limit" => rsx! { TimeLimitForm {} },
+        "login" => rsx! { LoginForm { browser_validation: true } },
+        "login-novalidate" => rsx! { LoginForm { browser_validation: false } },
         other => rsx! {
             main { class: "container",
                 h1 { "No such test form" }
@@ -1597,3 +1599,102 @@ mod time_limit {
     }
 }
 use time_limit::TimeLimitForm;
+
+// ── login ────────────────────────────────────────────────────────────────
+
+/// `cet`'s `Email` and `Password`, built-ins every form reads with nothing
+/// listed (`CET_PLAN.md` box 6), sent to a server function.
+mod login {
+    use super::Harness;
+    use cet::{Email, Password};
+    use dioxus::prelude::*;
+    use facet::Facet;
+    use formoxus::prelude::*;
+
+    #[derive(Facet, Clone, Debug, PartialEq)]
+    pub(super) struct Login {
+        email: Email,
+        password: Password,
+    }
+
+    /// Called on both sides. The server's copy only needs the same paths,
+    /// which `browser_validation` does not change.
+    fn login_form() -> FormSpec<Login> {
+        form! { Login { buttons: { log_in: { type: submit } } } }
+    }
+
+    fn login_form_novalidate() -> FormSpec<Login> {
+        form! { Login { browser_validation: off, buttons: { log_in: { type: submit } } } }
+    }
+
+    /// The server reads the text again and answers with the model written
+    /// back out, which sends the password's path as `""`: the box the user
+    /// typed into is emptied, and the password is never written into the
+    /// page. The line says how long the password it read was, so a test can
+    /// see its spaces arrived.
+    #[post("/api/t/login")]
+    #[allow(
+        clippy::unused_async,
+        reason = "a server function is async, whatever its body"
+    )]
+    async fn submit_login(
+        wire: WireForm<Login>,
+    ) -> Result<(WireForm<Login>, String), ServerFnError> {
+        Ok(match Submission::accept(login_form(), wire.values()) {
+            Ok(sub) => {
+                let model = sub.into_model();
+                let line = format!(
+                    "accepted {}, password of {} characters",
+                    model.email,
+                    model.password.expose().chars().count()
+                );
+                (WireForm::from_model(&model, login_form()), line)
+            }
+            Err(errors) => (WireForm::from_errors(errors), "rejected".to_string()),
+        })
+    }
+
+    /// An address and a password, sent to a server function; `#report` is
+    /// the server's line, empty until a reply. `#submitted` is the model as
+    /// the page validated it, whose password prints as `Password("***")`.
+    #[component]
+    pub(super) fn LoginForm(browser_validation: bool) -> Element {
+        let mut submitted = use_signal(String::new);
+        let mut report = use_signal(String::new);
+        let form = use_form(move || {
+            empty_form(if browser_validation {
+                login_form()
+            } else {
+                login_form_novalidate()
+            })
+        });
+        let title = if browser_validation {
+            "login"
+        } else {
+            "login-novalidate"
+        };
+        rsx! {
+            Harness {
+                title: title.to_string(),
+                note: "A cet::Email and a cet::Password, with nothing listed. A bad address is refused by the browser, or with browser validation off by formoxus. The server answers with the model written back out, which empties the password box.".to_string(),
+                submitted: submitted(),
+                {
+                    form.render(using_fns! {
+                        log_in: move |model: Login| async move {
+                            submitted.set(format!("{model:#?}"));
+                            match submit_login(form.to_wire()).await {
+                                Ok((wire, line)) => {
+                                    let _ = form.absorb(wire);
+                                    report.set(line);
+                                }
+                                Err(e) => report.set(format!("SERVER_ERROR {e}")),
+                            }
+                        },
+                    })
+                }
+                pre { id: "report", "{report}" }
+            }
+        }
+    }
+}
+use login::LoginForm;

@@ -1619,6 +1619,7 @@ dependencies = [
 name = "formoxus-examples"
 version = "0.1.0"
 dependencies = [
+ "cet",
  "dioxus",
  "facet",
  "formoxus",
