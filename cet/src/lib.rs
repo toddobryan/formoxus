@@ -17,5 +17,7 @@
 //! a field and a widget, so a model holding one becomes a form with nothing
 //! more to write.
 mod email;
+mod password;
 
 pub use email::{Email, EmailError};
+pub use password::Password;

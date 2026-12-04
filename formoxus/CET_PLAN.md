@@ -294,7 +294,8 @@ J. **Box 10 moves into `cet` (a note, not a decision to make now).** The
 
 ## Boxes
 
-- [ ] **1.** (Todd) Decide C to I. A and B are decided.
+- [x] **1.** (Todd) Decide C to I. A and B are decided. All decided
+      2026-11-29.
 
 - [ ] **2.** (Claude) Tests first, on a branch `cet`, with no
       implementation. A table of addresses the browser accepts and refuses,
@@ -313,7 +314,7 @@ J. **Box 10 moves into `cet` (a note, not a decision to make now).** The
       itself, so a models crate depending on `cet` gets only facet's
       derive. Added to `just msrv` and CLAUDE.md's layout. `just ci` green.
 
-- [ ] **3b.** (Todd) `Email`, `EmailError` and `Password` in `cet`, as
+- [x] **3b.** (Todd) `Email`, `EmailError` and `Password` in `cet`, as
       decided in D to G. `htmlmail` is already in `cet/Cargo.toml`.
 
       **Progress 2026-11-29:** Todd wrote `Email` and `EmailError`
@@ -323,8 +324,18 @@ J. **Box 10 moves into `cet` (a note, not a decision to make now).** The
       emails, the message, and facet itself refusing a bad `Email` nested
       in a model. Mutation-checked: splitting at the wrong character,
       dropping `invariants` and trimming in `new` each fail exactly one
-      test. `cet` gained a test-only `facet` with `reflect`. Left:
-      `Password`, and the docs on each item (Claude's).
+      test. `cet` gained a test-only `facet` with `reflect`.
+
+      **Done 2026-12-04:** Todd wrote `Password` (`new`, `expose`, the
+      redacted `Debug`, `Facet` + `transparent`, `Clone`, `PartialEq`).
+      Claude wrote the docs on every item in both files (with a doctest
+      on each type) and `cet/tests/password.rs`: 10 tests on the text kept
+      exactly, `Debug` hiding it (in a model's derived `Debug` too),
+      equality, facet building one in a model, and `transparent`.
+      Mutation-checked: a `Debug` that prints the text, a trimming `new`,
+      no `transparent` and a wrong `expose` each fail. What `Password`
+      lacks (`Display`, `Deref`, `Ord`, `Hash`) is a compile error, so it
+      has no run-time test. Box 2's formoxus suite tests wait for box 5.
 
 - [ ] **3c.** (Todd and Claude) Talk about the attributes (decision J)
       before going on.
