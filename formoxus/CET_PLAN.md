@@ -1,6 +1,8 @@
 # `cet`: value types for plain models, and formoxus's fields for them
 
-Status: 2026-11-29. A to I all DECIDED by Todd the same day. Box 3a (the empty crate) is built.
+Status: 2026-12-04. A to I all DECIDED by Todd on 2026-11-29; boxes 1, 3a and 3b done.
+K to Q (which constraints live on the model, from `CUSTOM_FIELDS_PLAN.md`
+box 10) DECIDED 2026-12-04, recorded here, built in a later plan.
 This plan replaces `CUSTOM_FIELDS_PLAN.md` box 11 ("More built-in types").
 
 ## Why
@@ -260,11 +262,117 @@ I. **DECIDED (Todd): Claude creates the crate, Todd writes the two types,
    decision J) before the rest. Who writes the formoxus side (boxes 4 and
    5) is settled then.
 
-J. **Box 10 moves into `cet` (a note, not a decision to make now).** The
+J. **Box 10 moves into `cet` (a note, not a decision to make now;
+   where each constraint lives is now decided in K to Q).** The
    neutral constraints probed as `facetous` (`facetous_probe.md`) would be
    written `#[facet(cet::min = 3)]`, and would get their own plan later.
    Nothing in this plan builds them, but nothing here should make them
    harder either: keep `cet`'s root free for both.
+
+## Model constraints: which live on the model (from `CUSTOM_FIELDS_PLAN.md` box 10)
+
+Decided by Todd 2026-12-04, after Claude read every `#[surreal_table(…)]`
+attribute apcsp's models use and every per-field key `form!` takes. This
+section records WHERE each constraint lives. Building them is a later plan:
+nothing in boxes 1 to 7 builds them, but `cet`'s root stays free for them
+(decision J). Each is written `#[facet(cet::…)]`, the grammar
+`CUSTOM_FIELDS_PLAN.md` 10.1 probed (there under the name `facetous`).
+Its decisions R (the crate), S (a model and `form!` setting the same
+constraint is a compile error) and T (no `facet-validate`) still hold.
+
+K. **DECIDED: the test.** A constraint goes on the model when it is true of
+   the value wherever the value lives, AND a dev or more than one kind of
+   consumer (the form, storage, deserialization) acts on it. Anything only
+   one layer reads, or that says how one layer stores or shows the value,
+   goes in that layer's macro: `form!` or `table!`.
+
+L. **DECIDED: on the model**, as `cet` constraints:
+   1. `min` and `max` on a number. The form emits them and checks them;
+      storage asserts them. apcsp's two `number: u32` fields with
+      `assertion = "$value >= 1"` become `cet::min = 1`.
+   2. `min_length` and `max_length` on text.
+   3. `pattern` on text, matching the WHOLE value, as HTML's does.
+   4. `min_items` and `max_items` on a list or set. Today these are
+      `form!` keys; they move.
+   5. `check = fn(&T) -> Result<(), String>`, for a rule the others cannot
+      say. The form runs it on the server; storage runs it in Rust before a
+      write.
+   6. `unique`, and `unique_together(a, b)` on the struct (decision M).
+   7. `readonly` (decision N).
+   8. `computed` (decision O).
+
+   `form!` keeps its own `min`, `max`, `min_length`, `max_length` and
+   `pattern` keys, for a form that wants a constraint the model does not
+   state. Setting one the model already states is a compile error
+   (decision S).
+
+M. **DECIDED (Todd): `unique` is on the model**, because it tells a dev
+   that the field finds exactly one record. `unique_together` is on the
+   model for the same reason: `(name, parent)` finds one record too. It is
+   a struct-level attribute; the probe read a struct-level flag, but not
+   one with a list of fields, so that is untested. A form cannot check
+   uniqueness alone. The store's refusal comes back as an error on the
+   field, or on the form for `unique_together`.
+
+N. **DECIDED (Todd): `readonly` is on the model**, with SurrealDB's
+   meaning: set when the record is created, never changed after. So a form
+   built by `empty_form` shows it as an ordinary field, and one built by
+   `form_for` from an existing record shows it disabled or leaves it out;
+   which of those is the form's choice. (Todd first meant something
+   simpler, and chose this once it was spelled out.)
+
+O. **DECIDED (Todd): `computed` is on the model.** It means storage sets
+   the value and a user never does.
+   1. `table!` must give the expression; a `computed` field without one is
+      a compile error. `computed` with `readonly` is SurrealDB's `VALUE …
+      READONLY`, set once at creation (`created_at`); `computed` alone is
+      `VALUE …`, set on every write (`last_modified`). apcsp's
+      `primary_for` is `computed` with `unique`.
+   2. `form!` refuses a `computed` field named in it, at compile time, so
+      a dev cannot put one in a form by mistake.
+   3. A form still builds the whole model on submit, so it fills a
+      `computed` field with its type's `Default`, and storage replaces it.
+      A `computed` field whose type has no `Default` is a compile error.
+      Chosen over making every `computed` field an `Option`, which would
+      make every reader unwrap a value that is always there once stored.
+      Todd's note: since `table!` converts through facet, it may simply
+      leave `computed` fields out of what it sends to storage, which has
+      the same effect as overwriting them.
+
+P. **DECIDED: already said by the type, so no attribute.**
+   1. Required: a field that is not an `Option`.
+   2. An integer's range: apcsp's `order: u8` with `assertion = "$value >=
+      0 AND $value <= 255"` repeats what `u8` says. `table!` derives the
+      assertion from the type.
+   3. An email address: apcsp's `email` with `assertion =
+      "string::is_email($value)"` becomes `cet::Email`, and `table!` knows
+      the type.
+   4. A reference: `Ref<T>` says it, so there is no bare `reference` flag.
+   5. **Empty text is `None` (Todd).** Good database practice does not
+      tell NULL apart from an empty string, so a text field that can be
+      empty is an `Option`, and a non-`Option` `String` means non-empty.
+      formoxus already works this way: its stores treat an empty value as
+      absence, an empty optional field builds `None`, and an empty required
+      one reports "This field is required." **`table!` enforces it**
+      (Todd), so that seed data, an import or a script cannot store `""`
+      either: `ASSERT $value != ""` on a non-optional text field, and
+      `ASSERT $value = NONE OR $value != ""` on an optional one.
+
+Q. **DECIDED: in `table!` and `form!`, never on the model.**
+   1. **`table!`, per field:** the stored type (`type = "int"`, `type =
+      "object", flexible`), `default` and `computed`'s expressions (SurQL),
+      `index` (only for speed), `rename` (the `in`/`out` columns), and
+      `on_delete`. `on_delete` is allowed only on a `Ref<T>` field (Todd),
+      checked at compile time.
+   2. **`table!`, per table:** `table_name`, `schema_mode`, `write_mode`,
+      `type(relation(enforced))`, and a composite `index`.
+      `create_serde` goes away once conversion goes through facet.
+   3. **`form!`:** `widget`, `label`, `help_text`, `choices`, `adder`,
+      `item`, `feedback`, `sort_by`, `set`, `field`, `newtype`, `no_trim`,
+      `omit_value`, `placeholder`, `autocomplete`, classes and the other
+      presentation attributes, `validator:` (its messages are a form's),
+      `accept` and `max_size` on a file, and `required: true` on a bool
+      (the "I agree" box, which is about a form, not stored data).
 
 ## Traps
 
@@ -337,8 +445,8 @@ J. **Box 10 moves into `cet` (a note, not a decision to make now).** The
       lacks (`Display`, `Deref`, `Ord`, `Hash`) is a compile error, so it
       has no run-time test. Box 2's formoxus suite tests wait for box 5.
 
-- [ ] **3c.** (Todd and Claude) Talk about the attributes (decision J)
-      before going on.
+- [x] **3c.** (Todd and Claude) Talk about the attributes (decision J)
+      before going on. Done 2026-12-04: decisions K to Q.
 
 - [ ] **4.** (Claude) The macros: both types in `built_ins()`, written
       through the `__cet` re-export.

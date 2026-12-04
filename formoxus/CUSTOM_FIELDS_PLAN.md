@@ -1866,7 +1866,12 @@ BA. **DECIDED 2026-11-28 (Todd): a list's widget is checked against each
       Todd's request: fast-forwarded into `main`, #28 closed, branch
       `custom-fields` deleted locally and on origin.
 
-- [ ] **10.** (Claude, then Todd) **Model constraints in a neutral vocabulary.**
+- [ ] **10.** **MOVED to `formoxus/CET_PLAN.md`** (its decision J, and K to Q,
+      decided 2026-12-04: which constraints live on the model, which in
+      `form!` or `table!`). R, S and T below still hold. The original text
+      follows.
+
+      (Claude, then Todd) **Model constraints in a neutral vocabulary.**
       Asked by Todd 2026-11-25: facts about the model that any consumer cares
       about may sit ON the model, as long as nothing formoxus-specific does.
       Probably its own plan after #28; recorded here because box 5's O.1 and

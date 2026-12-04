@@ -19,6 +19,7 @@
 - [Models stay plain](models_stay_plain.md) — no formoxus/storage-specific attributes on models, even dependency-free ones; consumer-agnostic constraints may sit on them
 - [Renderable](renderable.md) — DECIDED 2026-11-29 (box 12): leaves, groups of NAMED fields, lists, sets of anything but Option; unlisted tuple structs refused; why
 - [cet crate](cet_crate.md) — DECIDED 2026-11-29: value types (Email, Password first) live in facet-only crate `cet`, every cet type a built-in, NO feature gate; box 10 joins it; `facetous` retired
+- [Model constraints split](model_constraints_split.md) — DECIDED 2026-12-04: which constraints go on the model (cet::min… unique, readonly, computed), which the type says (empty text = None), which in table!/form!
 - [Transparent not followed](transparent_not_followed.md) — DECIDED 2026-11-26 (W): no newtype is special; register via `fields::Newtype<T, F>`; fallback only if obnoxious
 - [Compile-time type registry](compile_time_type_registry_probe.md) — BUILT 2026-11-27 (plan AB; guide = `type_registry.rs` module docs): `types!` lists, libraries by replay, per-form lists, app list installed as overrides; probe evidence
 - [No PR per change](no_pr_per_change.md) — commit/push only when told; no standalone memory commits; `just hooks` once per machine for the fmt pre-commit hook
