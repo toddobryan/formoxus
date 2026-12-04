@@ -52,6 +52,10 @@ use formoxus_spec::WidgetName;
 /// `is_built_in` in `formoxus/src/type_registry.rs` is the run-time copy;
 /// a test pins the two to each other.
 ///
+/// `cet`'s types are written through `::formoxus::__cet`, never `::cet`: the
+/// crate this expands in may not depend on `cet` itself (`CET_PLAN.md`
+/// decision C).
+///
 /// **`usize` and `isize` are left out on purpose, not by oversight.** Their
 /// width is target-dependent, 32 bits on the wasm client and 64 on the
 /// server, so the same field would carry different bounds on each side of the
@@ -83,8 +87,21 @@ fn built_ins() -> Vec<(&'static str, TokenStream, TokenStream)> {
             quote!(#fields::NumberField<::core::primitive::#ident>),
         ));
     }
+    for (n, field) in [("Email", "EmailField"), ("Password", "PasswordField")] {
+        let ident = format_ident!("{n}");
+        let field = format_ident!("{field}");
+        list.push((
+            n,
+            quote!(::formoxus::__cet::#ident),
+            quote!(#fields::#field),
+        ));
+    }
     list
 }
+
+/// The built-ins that come from `cet`, by name. A bare `Email` in a list is
+/// not one of them, since it may be the dev's own type; `cet::Email` is.
+const CET_BUILT_INS: [&str; 2] = ["Email", "Password"];
 
 pub(crate) fn impl_types(input: TokenStream) -> TokenStream {
     match syn::parse2::<Input>(input).and_then(Input::expand) {
@@ -407,8 +424,13 @@ fn type_path(ty: &Type) -> Option<&Path> {
     }
 }
 
-/// The built-in a type names, if any: `String`, `std::string::String`, `u8`.
-/// A dev's own `crate::String` is not one.
+/// The built-in a type names, if any: `String`, `std::string::String`, `u8`,
+/// `cet::Email`. A dev's own `crate::String` is not one.
+///
+/// `cet`'s types count only when written with `cet` in front (`cet::Email`,
+/// `::cet::Email`, `formoxus::__cet::Email`): a bare `Email` may be the dev's
+/// own, and if it is `cet`'s after all, the list's second `FieldFor<Email>`
+/// impl is rustc's conflicting-impls error.
 fn built_in_named(ty: &Type) -> Option<&'static str> {
     let path = type_path(ty)?;
     let last = path.segments.last()?;
@@ -416,8 +438,14 @@ fn built_in_named(ty: &Type) -> Option<&'static str> {
         return None;
     }
     let name = last.ident.to_string();
-    let first = path.segments.first().map(|s| s.ident.to_string());
-    if path.segments.len() > 1 && !matches!(first.as_deref(), Some("std" | "core" | "alloc")) {
+    let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+    let segments: Vec<&str> = segments.iter().map(String::as_str).collect();
+    let is_cet = CET_BUILT_INS.contains(&name.as_str());
+    let from_cet = matches!(segments.as_slice(), ["cet", _] | ["formoxus", "__cet", _]);
+    if is_cet != from_cet {
+        return None;
+    }
+    if !is_cet && segments.len() > 1 && !matches!(segments[0], "std" | "core" | "alloc") {
         return None;
     }
     built_ins()
@@ -546,7 +574,13 @@ impl Input {
                     format!(
                         "`{built_in}` is built in and reads the same in every form, so no list \
                          can give it a field. For a `{built_in}` that reads differently, \
-                         declare a type of your own (`struct Shouty({built_in});`) and list that"
+                         declare a type of your own (`struct Shouty({built_in});`) and list that",
+                        // `cet::Email`, as the dev wrote it, not the bare name.
+                        built_in = if CET_BUILT_INS.contains(&built_in) {
+                            format!("cet::{built_in}")
+                        } else {
+                            built_in.to_string()
+                        },
                     ),
                 ));
             }

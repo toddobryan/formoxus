@@ -1,6 +1,6 @@
 # `cet`: value types for plain models, and formoxus's fields for them
 
-Status: 2026-12-04. A to I all DECIDED by Todd on 2026-11-29; boxes 1, 3a and 3b done.
+Status: 2026-12-04. A to I all DECIDED by Todd on 2026-11-29; boxes 1 to 5 done.
 K to Q (which constraints live on the model, from `CUSTOM_FIELDS_PLAN.md`
 box 10) DECIDED 2026-12-04, recorded here, built in a later plan.
 This plan replaces `CUSTOM_FIELDS_PLAN.md` box 11 ("More built-in types").
@@ -405,7 +405,7 @@ Q. **DECIDED: in `table!` and `form!`, never on the model.**
 - [x] **1.** (Todd) Decide C to I. A and B are decided. All decided
       2026-11-29.
 
-- [ ] **2.** (Claude) Tests first, on a branch `cet`, with no
+- [x] **2.** (Claude) Tests first, on a branch `cet`, with no
       implementation. A table of addresses the browser accepts and refuses,
       checked against `Email::new`, taken from the WHATWG rule. `Password`'s
       `Debug`. formoxus suite tests: an `Email` renders `type="email"`,
@@ -414,6 +414,18 @@ Q. **DECIDED: in `table!` and `form!`, never on the model.**
       never trimmed (even under `widget: text`), and is never refilled by
       `form_for` or `from_model`. A golden for a `types!` entry trying to
       replace `cet::Email`.
+
+      **Done 2026-12-04, with boxes 4 and 5** (not first: `cet`'s own tests
+      came with 3b). `formoxus/tests/suite/cet_types.rs`, 20 tests, as
+      listed above, plus: an empty address is "required", not invalid; a
+      bad list item gets the message; a set of `Email`s named in `form!`
+      needs no `sort_by`; and a dev's own type named `Email` is listed as
+      any other. Two goldens: `types_cet_built_in_entry` (a list giving
+      `cet::Email` a field) and `form_cet_email_wrong_widget` (`checkbox`
+      on an `Email`, refused at compile time). Mutation-checked: a trimming
+      `Password`, a refilled `Password`, an untrimmed `Email`, an `Email`
+      parse that ignores its input, no set order and no `is_cet_text` each
+      fail.
 
 - [x] **3a.** (Claude) The empty crate. Done 2026-11-29: `cet/`, a
       workspace member and default member, versioned and published with the
@@ -448,12 +460,37 @@ Q. **DECIDED: in `table!` and `form!`, never on the model.**
 - [x] **3c.** (Todd and Claude) Talk about the attributes (decision J)
       before going on. Done 2026-12-04: decisions K to Q.
 
-- [ ] **4.** (Claude) The macros: both types in `built_ins()`, written
+- [x] **4.** (Claude) The macros: both types in `built_ins()`, written
       through the `__cet` re-export.
 
-- [ ] **5.** (Todd, per I) formoxus: `cet` as a plain dependency, the
+      **Done 2026-12-04 by Claude.** `built_ins()` writes
+      `::formoxus::__cet::{Email, Password}` with `EmailField` and
+      `PasswordField`. `built_in_named` counts a `cet` type only when
+      written with `cet` in front (`cet::Email`, `formoxus::__cet::Email`):
+      a bare `Email` may be the dev's own, and if it is `cet`'s after all,
+      the second `FieldFor<Email>` impl is rustc's conflicting-impls error.
+      The AF message names it `cet::Email`. `form!`'s set-order message
+      now lists `cet::Email`s.
+
+- [x] **5.** (Todd, per I) formoxus: `cet` as a plain dependency, the
       `__cet` re-export, `EmailField` and `PasswordField` in `fields`, and
       `is_built_in`.
+
+      **Done 2026-12-04 by Claude, at Todd's request.** `cet` is a
+      workspace dependency of formoxus; `#[doc(hidden)] pub use cet as
+      __cet;` in `lib.rs`. `fields::EmailField` (`email` widget, always
+      trims, `Email::new`'s message, `min_length`/`max_length`/`pattern`
+      as a `StringField`, which it builds to check them) and
+      `fields::PasswordField` (`password` widget, never trims, `format`
+      writes `""`, the same three settings). `is_built_in` and its pinning
+      test hold both. Two things the plan did not name: `field_kind::kind`
+      calls both `Text` (`is_cet_text`, by `decl_id`), so `form!` checks a
+      widget or setting on one at compile time as on a `String`; and a set
+      of `Email`s sorts by `Email`'s `Ord` with no `sort_by`, at run time
+      (`SetOrder::default_for`) and at compile time (`has_default_order`).
+      A set of `Password`s still needs one; `Password` has no `Ord`.
+      Five goldens gained the two new impls in rustc's lists, and four set
+      goldens the new message. `just ci` green: 1839 tests.
 
 - [ ] **6.** (Claude) A test form and e2e pair (`/t/login`: a bad address
       blocked by the browser and, with browser validation off, refused by

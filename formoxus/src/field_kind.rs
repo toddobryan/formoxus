@@ -459,7 +459,8 @@ pub const fn is_list_of_set_items(shape: &Shape) -> bool {
 
 /// Whether this field's items have an order without a `sort_by`: `false`
 /// only for a set (or, when `marked_set`, a list written with `set`) whose
-/// items are neither scalars nor a unit enum, so `true` for any other field.
+/// items are neither scalars, a unit enum nor `cet::Email`, so `true` for any
+/// other field.
 ///
 /// A scalar is a `String`, an integer, a float or a `bool`, and a unit enum
 /// sorts in declaration order (`WIDGETS_PLAN.md` decision O), as
@@ -479,10 +480,12 @@ pub const fn items_have_default_order(shape: &Shape, marked_set: bool) -> bool {
     }
 }
 
-/// An item `SetOrder::default_for` can order: a scalar, or a unit enum as
-/// declared, not seen through a newtype.
+/// An item `SetOrder::default_for` can order: a scalar, a unit enum as
+/// declared, or a `cet::Email` by its own `Ord`, not seen through a newtype.
 const fn has_default_order(item: &Shape) -> bool {
-    is_scalar(item) || is_bare_unit_enum(item)
+    is_scalar(item)
+        || is_bare_unit_enum(item)
+        || item.decl_id.0 == <cet::Email as Facet>::SHAPE.decl_id.0
 }
 
 /// A `String` or a primitive [`primitive`] knows, by name, with nothing
@@ -887,7 +890,9 @@ const fn kind(shape: &Shape) -> Kind {
         // type named `u8` cannot land here.
         None => primitive(shape.type_identifier),
         Some(module) => {
-            if str_eq(shape.type_identifier, "String") && str_eq(module, "alloc::string") {
+            if (str_eq(shape.type_identifier, "String") && str_eq(module, "alloc::string"))
+                || is_cet_text(shape)
+            {
                 Kind::Text
             } else if is_newtype(shape) {
                 Kind::Unknown
@@ -942,6 +947,16 @@ const fn primitive(name: &str) -> Kind {
 /// `newtype` line when the list does not hold it, minus the part that needs
 /// the field's shape. Every other tuple struct is refused at build too
 /// (decision AP), but only this one plausibly looks like one value to a dev.
+/// Whether `shape` is one of `cet`'s built-ins, `Email` or `Password`. Both
+/// are newtypes over a `String`, which `is_newtype` would call `Unknown`; as
+/// built-ins (`type_registry::is_built_in`) they are text, and are judged so
+/// at compile time as `String` is. Compared by `decl_id`, as `is_file_upload`
+/// does, since a const cannot compare shapes.
+const fn is_cet_text(shape: &Shape) -> bool {
+    shape.decl_id.0 == <cet::Email as Facet>::SHAPE.decl_id.0
+        || shape.decl_id.0 == <cet::Password as Facet>::SHAPE.decl_id.0
+}
+
 const fn is_newtype(shape: &Shape) -> bool {
     match &shape.ty {
         Type::User(UserType::Struct(st)) => {

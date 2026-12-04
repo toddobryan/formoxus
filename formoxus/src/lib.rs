@@ -101,6 +101,14 @@ pub mod wire;
 /// formoxus, through `field_kind::shape_of`.
 pub use facet;
 
+/// The `cet` formoxus is built against, for the code `form!` and `types!`
+/// write: they name `::formoxus::__cet::Email`, never `::cet::Email`,
+/// because the crate they expand in may reach `Email` through a models crate
+/// without depending on `cet` itself (`CET_PLAN.md` decision C). Hidden: a
+/// dev names the types through `cet`.
+#[doc(hidden)]
+pub use cet as __cet;
+
 /// `form! { Model { … } }` — build a [`FormSpec`] for `Model`.
 ///
 /// A function-like macro, not a derive: it expands in the *consuming* crate, so

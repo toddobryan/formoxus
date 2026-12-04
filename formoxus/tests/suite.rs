@@ -35,6 +35,8 @@ mod browser_validation;
 mod builtin_widgets;
 #[path = "suite/buttons.rs"]
 mod buttons;
+#[path = "suite/cet_types.rs"]
+mod cet_types;
 #[path = "suite/choices.rs"]
 mod choices;
 #[path = "suite/classes.rs"]

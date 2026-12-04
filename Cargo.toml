@@ -131,3 +131,4 @@ web-sys = { version = "0.3" }
 formoxus-macros = { path = "formoxus-macros", version = "0.1.0" }
 formoxus = { path = "formoxus" }
 formoxus-spec = { path = "formoxus-spec", version = "0.1.0" }
+cet = { path = "cet", version = "0.1.0" }

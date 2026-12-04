@@ -61,7 +61,9 @@ pub struct SetOrder {
 
 impl SetOrder {
     /// The order of a set at `path` whose items are `shape`, when no
-    /// `sort_by` was given. Scalar items and unit enum items have one.
+    /// `sort_by` was given. Scalar items, unit enum items and `cet::Email`
+    /// items have one: an `Email` is a built-in, so a set of them sorts by
+    /// its own `Ord` as a set of `String`s does.
     pub fn default_for(shape: &'static Shape, path: &NodePath) -> Self {
         if let Some(scalar_type) = shape.scalar_type() {
             SetOrder {
@@ -71,10 +73,12 @@ impl SetOrder {
             SetOrder {
                 item_order: Arc::new(declared_order),
             }
+        } else if shape == cet::Email::SHAPE {
+            SetOrder::custom::<cet::Email>(Ord::cmp, "Email::cmp")
         } else {
             panic!(
                 "{path}: a set of `{shape}` has no default order; give it a sort_by \
-                 (only a set of scalars or of a unit enum sorts without one)"
+                 (only a set of scalars, of a unit enum or of `cet::Email` sorts without one)"
             );
         }
     }

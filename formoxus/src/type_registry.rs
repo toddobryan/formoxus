@@ -512,8 +512,9 @@ pub trait TypeKinds {
     const WIDGETS: &'static [(&'static Shape, FieldTypeSet, bool, bool)];
 }
 
-/// Whether `shape` is one of the built-in types: `String`, `bool`, and the
-/// ten numbers from `i8` to `f64`. Not `usize`, `isize`, `char` or `i128`,
+/// Whether `shape` is one of the built-in types: `String`, `bool`, the ten
+/// numbers from `i8` to `f64`, and `cet`'s `Email` and `Password`
+/// (`CET_PLAN.md` decision A). Not `usize`, `isize`, `char` or `i128`,
 /// which a list may give a field. [`TypeRegistry::field_for`] refuses these,
 /// since a built-in reads the same in every form (decision AF).
 ///
@@ -532,6 +533,8 @@ pub(crate) fn is_built_in(shape: &Shape) -> bool {
         || shape == i64::SHAPE
         || shape == f32::SHAPE
         || shape == f64::SHAPE
+        || shape == cet::Email::SHAPE
+        || shape == cet::Password::SHAPE
 }
 
 #[cfg(test)]
@@ -563,6 +566,8 @@ mod tests {
             u64::SHAPE,
             f32::SHAPE,
             f64::SHAPE,
+            cet::Email::SHAPE,
+            cet::Password::SHAPE,
         ];
         expect_that!(registered.len(), eq(built_ins.len()));
         for shape in built_ins {

@@ -51,6 +51,10 @@ formoxus-macros = { workspace = true }
 # The attribute table `form!` checks against at expansion time, read here at run
 # time to validate and emit the same attributes.
 formoxus-spec = { workspace = true }
+# The value types a plain model can hold (`Email`, `Password`), every one a
+# built-in with its field (`CET_PLAN.md` decisions A and B). Not optional:
+# there is no feature that leaves them out.
+cet = { workspace = true }
 
 # The wasm client half of `Multipart<T>`: a browser `FormData` holding the wire
 # JSON and each picked `File`, sent with `ClientRequest::send_js_value`, which

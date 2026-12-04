@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `checkbox` can only render a bool field
+  --> tests/ui/form_cet_email_wrong_widget.rs:13:58
+   |
+13 |     let _ = formoxus::form! { Login { email => { widget: checkbox } } };
+   |                                                          ^^^^^^^^ evaluation of `main::_` failed here

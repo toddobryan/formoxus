@@ -1591,6 +1591,7 @@ dependencies = [
 name = "formoxus"
 version = "0.1.0"
 dependencies = [
+ "cet",
  "dioxus",
  "dioxus-fullstack",
  "dioxus-fullstack-core",

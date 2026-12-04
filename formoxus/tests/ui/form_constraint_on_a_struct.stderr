@@ -9,6 +9,8 @@ error[E0277]: `Address` has no field in `BuiltIns`
              FieldFor<bool>
              FieldFor<f32>
              FieldFor<f64>
+             FieldFor<formoxus::cet::Email>
+             FieldFor<formoxus::cet::Password>
              FieldFor<i16>
              FieldFor<i32>
              FieldFor<i64>
