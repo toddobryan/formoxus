@@ -104,7 +104,7 @@ pub use facet;
 /// The `cet` formoxus is built against, for the code `form!` and `types!`
 /// write: they name `::formoxus::__cet::Email`, never `::cet::Email`,
 /// because the crate they expand in may reach `Email` through a models crate
-/// without depending on `cet` itself (`CET_PLAN.md` decision C). Hidden: a
+/// without depending on `cet` itself (`cet`'s `CET_PLAN.md` decision C). Hidden: a
 /// dev names the types through `cet`.
 #[doc(hidden)]
 pub use cet as __cet;

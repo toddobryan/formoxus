@@ -14,10 +14,18 @@ formoxus/           — the library
 formoxus-macros/    — proc macros: form! and using_fns!, nothing else
 formoxus-spec/      — the HTML attribute table both depend on; no dependencies (2026-10-03;
                       `formoxus-attrs` until 2026-10-10)
-cet/                — value types for plain models (`Email`, `Password`); depends on facet
-                      and `htmlmail`; formoxus always depends on it, gives each type a field
-                      (2026-11-29; see `formoxus/CET_PLAN.md`)
 ```
+
+**`cet` is a sibling repo**, not a member: value types for plain models
+(`Email`, `Password`) and, being built, the model constraints
+(`#[facet(cet::min = 1)]`). It lived here as `cet/` and `cet-macros/` from
+2026-11-29 until 2026-12-04, when it moved, history and plans included, to
+github.com/toddobryan/cet, because `ithell` will read it too. formoxus
+depends on it by PATH, `../cet/cet`, until both are published, so a fresh
+machine needs `git clone git@github.com:toddobryan/cet.git` beside this
+repo, and CI clones it there. formoxus gives every `cet` type a field.
+`formoxus/MODEL_CONSTRAINTS_PLAN.md` is formoxus's half of the constraints
+plan; `cet`'s half and `CET_PLAN.md` are in that repo.
 
 **One way to build a form, as of 2026-09-19.** A model derives `Facet` and
 nothing else; `form!` declares the form over its shape and `use_form` makes it

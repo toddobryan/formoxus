@@ -1,8 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "cet",
-    "cet-macros",
     "formoxus",
     "formoxus-spec",
     "formoxus-macros",
@@ -16,14 +14,12 @@ members = [
 # `e2e` additionally needs a browser and a running server, so its tests are
 # `#[ignore]`d: `--workspace` compiles them and runs none. `just e2e` runs them.
 default-members = [
-    "cet",
-    "cet-macros",
     "formoxus",
     "formoxus-spec",
     "formoxus-macros",
 ]
 
-# Shared by all five published crates, so a version bump or a license change is one
+# Shared by all three published crates, so a version bump or a license change is one
 # edit rather than two that can drift.
 [workspace.package]
 version = "0.1.0"
@@ -93,8 +89,7 @@ dioxus-ssr = { version = "0.7" }
 # dev-only: the `serialize` feature ships SerializedHtmlEventConverter, which is
 # what lets a bare VirtualDom dispatch a real DOM event in a test.
 dioxus-html = { version = "0.7", features = ["serialize"] }
-# No features here: `cet` needs only the derive, and a models crate that
-# depends on it should not get facet's reflection too. formoxus adds `reflect`.
+# No features here: a member adds what it needs (formoxus adds `reflect`).
 facet = { version = "0.46.5" }
 # dev-only: `block_on`, so a test can run an upload's async code with no
 # runtime. axum's `Multipart` extractor uses no tokio (checked 2026-11-12), so a
@@ -133,5 +128,7 @@ web-sys = { version = "0.3" }
 formoxus-macros = { path = "formoxus-macros", version = "0.1.0" }
 formoxus = { path = "formoxus" }
 formoxus-spec = { path = "formoxus-spec", version = "0.1.0" }
-cet = { path = "cet", version = "0.1.0" }
-cet-macros = { path = "cet-macros", version = "0.1.0" }
+# Its own repo since 2026-12-04 (github.com/toddobryan/cet), checked out beside
+# this one. A path dependency until both are published, so a change to `cet`
+# and its use here can be made together; CI clones it to the same place.
+cet = { path = "../cet/cet", version = "0.1.0" }

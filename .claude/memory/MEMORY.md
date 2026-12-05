@@ -18,7 +18,7 @@
 - [Raise parked gaps when built on](feedback_raise_parked_gaps_when_built_on.md) — new code on a path a known-limitation comment/`*_yet` test warns about: say so; #13 came from one
 - [Models stay plain](models_stay_plain.md) — no formoxus/storage-specific attributes on models, even dependency-free ones; consumer-agnostic constraints may sit on them
 - [Renderable](renderable.md) — DECIDED 2026-11-29 (box 12): leaves, groups of NAMED fields, lists, sets of anything but Option; unlisted tuple structs refused; why
-- [cet crate](cet_crate.md) — DECIDED 2026-11-29: value types (Email, Password first) live in facet-only crate `cet`, every cet type a built-in, NO feature gate; box 10 joins it; `facetous` retired
+- [cet crate](cet_crate.md) — OWN REPO since 2026-12-04 (github.com/toddobryan/cet at ../cet, path dep until publish); value types + model constraints; NO feature gate
 - [Model constraints split](model_constraints_split.md) — DECIDED 2026-12-04: which constraints go on the model (cet::min… unique, readonly, computed), which the type says (empty text = None), which in table!/form!
 - [Transparent not followed](transparent_not_followed.md) — DECIDED 2026-11-26 (W): no newtype is special; register via `fields::Newtype<T, F>`; fallback only if obnoxious
 - [Compile-time type registry](compile_time_type_registry_probe.md) — BUILT 2026-11-27 (plan AB; guide = `type_registry.rs` module docs): `types!` lists, libraries by replay, per-form lists, app list installed as overrides; probe evidence

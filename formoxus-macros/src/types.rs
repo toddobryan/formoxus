@@ -53,7 +53,7 @@ use formoxus_spec::WidgetName;
 /// a test pins the two to each other.
 ///
 /// `cet`'s types are written through `::formoxus::__cet`, never `::cet`: the
-/// crate this expands in may not depend on `cet` itself (`CET_PLAN.md`
+/// crate this expands in may not depend on `cet` itself (`cet`'s `CET_PLAN.md`
 /// decision C).
 ///
 /// **`usize` and `isize` are left out on purpose, not by oversight.** Their

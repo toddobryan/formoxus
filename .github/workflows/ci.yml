@@ -26,12 +26,20 @@ env:
 # goldens with it. The pin is rust-toolchain.toml's, repeated here; keep the
 # two equal. Because that file overrides whatever toolchain a job installs,
 # the msrv and latest jobs name theirs with `cargo +…`.
+#
+# ── Why every job clones `cet` ───────────────────────────────────────────
+#
+# `cet` is its own repo, and formoxus depends on it by path (`../cet/cet`)
+# until both are published. `actions/checkout` cannot write outside the
+# workspace, so a plain clone puts it where the path expects. It is public;
+# its `main` is what formoxus builds against.
 jobs:
   test:
     name: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
@@ -48,6 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
@@ -61,6 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
@@ -77,6 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.90"
@@ -97,6 +108,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@stable
         with:
           # rust-src, as rust-toolchain.toml pins it: without it rustc leaves

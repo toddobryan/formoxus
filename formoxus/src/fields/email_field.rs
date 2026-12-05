@@ -6,7 +6,7 @@ use crate::widgets::{AnyWidget, EmailInput};
 use crate::{error::ValidationMessage, field::Field, field_attrs::FieldAttrs};
 
 /// The field for a [`cet::Email`], which every form has built in
-/// (`CET_PLAN.md`).
+/// (`cet`'s `CET_PLAN.md`).
 ///
 /// It renders an `email` input, trims the text, and reads it with
 /// [`Email::new`], so it refuses what the browser's own check refuses, with

@@ -6,7 +6,7 @@ use crate::widgets::{AnyWidget, PasswordInput};
 use crate::{error::ValidationMessage, field::Field, field_attrs::FieldAttrs};
 
 /// The field for a [`cet::Password`], which every form has built in
-/// (`CET_PLAN.md`).
+/// (`cet`'s `CET_PLAN.md`).
 ///
 /// It renders a `password` input and reads the text exactly as typed: never
 /// trimmed, whatever the widget, because a space is part of a password. Any

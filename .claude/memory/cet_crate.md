@@ -1,6 +1,6 @@
 ---
 name: cet-crate
-description: "DECIDED 2026-11-29 (Todd): value types come from a crate a model can depend on; `cet` (facet + `htmlmail` only, French 'this', end of 'facet') holds Email + Password and later box 10's constraints; `facetous` retired; plan formoxus/CET_PLAN.md"
+description: "OWN REPO since 2026-12-04: github.com/toddobryan/cet, checked out at ../cet, formoxus depends by PATH until publish, CI clones it. DECIDED 2026-11-29 (Todd): value types come from a crate a model can depend on; `cet` (facet + `htmlmail` only, French 'this', end of 'facet') holds Email + Password and later box 10's constraints; `facetous` retired; plan formoxus/CET_PLAN.md"
 metadata:
   type: project
 ---
@@ -34,3 +34,13 @@ formoxus ([[models-stay-plain]]).
 
 **How to apply:** read `formoxus/CET_PLAN.md`; a new value type means a
 type in `cet` (or a facet-implemented crate type), never one in formoxus.
+
+**2026-12-04: its own repo.** Todd asked to split `cet` out (`ithell` will
+need it too). `git filter-repo` carried `cet/`, `cet-macros/`, `CET_PLAN.md`,
+`MODEL_CONSTRAINTS_PLAN.md` and the three cet memories into
+github.com/toddobryan/cet (public), checked out at `~/code/rust/cet`.
+formoxus's workspace dependency is `cet = { path = "../cet/cet" }` until
+publishing (Todd); each CI job `git clone`s cet's `main` to `../cet`.
+MODEL_CONSTRAINTS_PLAN was split: cet keeps the grammar and reader half,
+formoxus keeps `formoxus/MODEL_CONSTRAINTS_PLAN.md` (applying them), the two
+sharing decision letters. Code comments say "`cet`'s `CET_PLAN.md`".

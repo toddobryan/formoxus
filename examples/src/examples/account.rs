@@ -1,5 +1,5 @@
 //! `cet`'s `Email` and `Password`, which every form reads as built-ins
-//! (`CET_PLAN.md`): the model names the types, and nothing else is written.
+//! (`cet`'s `CET_PLAN.md`): the model names the types, and nothing else is written.
 //! Opened from a saved account, so the page shows what is refilled and what
 //! never is.
 

@@ -1,4 +1,4 @@
-//! `cet`'s types as built-ins (`CET_PLAN.md`): a model holding a
+//! `cet`'s types as built-ins (`cet`'s `CET_PLAN.md`): a model holding a
 //! `cet::Email` or a `cet::Password` becomes a form with nothing listed.
 //!
 //! An `Email` renders an `email` input, is trimmed, and is read with
@@ -203,7 +203,7 @@ fn a_password_is_never_trimmed() {
 }
 
 /// Trimming is the field's choice, not the widget's: under a text input a
-/// `Password` still keeps its spaces (`CET_PLAN.md` trap 4).
+/// `Password` still keeps its spaces (`cet`'s `CET_PLAN.md` trap 4).
 #[gtest]
 fn a_password_is_never_trimmed_under_another_widget() {
     let mut form = read(

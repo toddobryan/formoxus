@@ -1603,7 +1603,7 @@ use time_limit::TimeLimitForm;
 // ── login ────────────────────────────────────────────────────────────────
 
 /// `cet`'s `Email` and `Password`, built-ins every form reads with nothing
-/// listed (`CET_PLAN.md` box 6), sent to a server function.
+/// listed (`cet`'s `CET_PLAN.md` box 6), sent to a server function.
 mod login {
     use super::Harness;
     use cet::{Email, Password};

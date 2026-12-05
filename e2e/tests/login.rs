@@ -1,5 +1,5 @@
 //! `/t/login` and `/t/login-novalidate`: `cet`'s `Email` and `Password`,
-//! built-ins every form reads with nothing listed (`CET_PLAN.md` box 6).
+//! built-ins every form reads with nothing listed (`cet`'s `CET_PLAN.md` box 6).
 //!
 //! The suite proves the markup, the parsing and that a server refuses a bad
 //! address (`tests/suite/cet_types.rs`). Only a browser proves that its own

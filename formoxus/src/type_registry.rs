@@ -514,7 +514,7 @@ pub trait TypeKinds {
 
 /// Whether `shape` is one of the built-in types: `String`, `bool`, the ten
 /// numbers from `i8` to `f64`, and `cet`'s `Email` and `Password`
-/// (`CET_PLAN.md` decision A). Not `usize`, `isize`, `char` or `i128`,
+/// (`cet`'s `CET_PLAN.md` decision A). Not `usize`, `isize`, `char` or `i128`,
 /// which a list may give a field. [`TypeRegistry::field_for`] refuses these,
 /// since a built-in reads the same in every form (decision AF).
 ///

@@ -226,3 +226,5 @@ function that sleeps 500 ms (`tokio` is an optional examples dep, behind
    SERVER deleted after the page loaded.
 Mutation-checked: with the server-side deletion disabled, the deletion test
 fails ("had 'accepted q2'"). 89 tests.
+
+**Load flake (2026-12-04):** right after heavy builds (load avg ~8) the last `required_text` tests timed out at 30s in a full `just e2e`; alone they pass in 2s, and the next full run was 97/97. Rerun before suspecting a change.

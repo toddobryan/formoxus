@@ -299,7 +299,6 @@ version = "0.1.0"
 dependencies = [
  "cet-macros",
  "facet",
- "googletest",
  "htmlmail",
 ]
 
@@ -307,10 +306,8 @@ dependencies = [
 name = "cet-macros"
 version = "0.1.0"
 dependencies = [
- "googletest",
  "litrs",
  "regress",
- "trybuild",
 ]
 
 [[package]]

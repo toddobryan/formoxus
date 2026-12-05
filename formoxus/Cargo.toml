@@ -52,7 +52,7 @@ formoxus-macros = { workspace = true }
 # time to validate and emit the same attributes.
 formoxus-spec = { workspace = true }
 # The value types a plain model can hold (`Email`, `Password`), every one a
-# built-in with its field (`CET_PLAN.md` decisions A and B). Not optional:
+# built-in with its field (`cet`'s `CET_PLAN.md` decisions A and B). Not optional:
 # there is no feature that leaves them out.
 cet = { workspace = true }
 
