@@ -25,6 +25,7 @@ use crate::config::{base_url, headed, slow_mo};
 /// **One page per test, by design.** Every test form has its own URL, so a test
 /// navigates once and never again — which is why there is no separate `goto`.
 /// Each test gets a fresh browser, so nothing leaks between them either.
+#[derive(Debug)]
 pub struct Session {
     _pw: Playwright,
     browser: Browser,

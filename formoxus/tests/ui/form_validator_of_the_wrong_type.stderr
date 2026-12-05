@@ -12,8 +12,8 @@ error[E0631]: type mismatch in function arguments
 note: required by a bound in `formoxus::field_kind::validators::CopyValidator::validator`
   --> src/field_kind.rs
    |
+   |     pub trait CopyValidator<V> {
    |         fn validator(
-   |            --------- required by a bound in this associated function
    |             &self,
    |             check: impl Fn(V) -> Vec<ValidationMessage> + Send + Sync + 'static,
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CopyValidator::validator`
@@ -36,8 +36,8 @@ error[E0631]: type mismatch in function arguments
 note: required by a bound in `formoxus::field_kind::validators::CopyValidator::validator`
   --> src/field_kind.rs
    |
+   |     pub trait CopyValidator<V> {
    |         fn validator(
-   |            --------- required by a bound in this associated function
    |             &self,
    |             check: impl Fn(V) -> Vec<ValidationMessage> + Send + Sync + 'static,
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CopyValidator::validator`

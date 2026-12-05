@@ -25,16 +25,33 @@ use test_forms::TestForm;
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 
-#[derive(Routable, Clone, PartialEq, Debug)]
-enum Route {
-    #[layout(Shell)]
-    #[route("/")]
-    Home {},
-    /// One dynamic segment rather than a variant per form — nothing links to
-    /// these, so the type-safe `Link` that variants would buy has no user, and
-    /// adding a form stays a one-line change in [`test_forms`].
-    #[route("/t/:slug")]
-    TestForm { slug: String },
+use route::Route;
+
+/// The routes, in a module of their own so that its lint expectation reaches
+/// the code `#[derive(Routable)]` generates, which one on the enum does not.
+mod route {
+    #![expect(
+        unreachable_code,
+        reason = "dioxus-router-macro 0.7.10's `Routable` expansion, flagged from rustc 1.100; \
+                  `expect`, so a fixed dioxus says to remove this"
+    )]
+
+    use dioxus::prelude::*;
+
+    use super::{Home, Shell, TestForm};
+
+    #[derive(Routable, Clone, PartialEq, Debug)]
+    pub(super) enum Route {
+        #[layout(Shell)]
+        #[route("/")]
+        Home {},
+        /// One dynamic segment rather than a variant per form — nothing links
+        /// to these, so the type-safe `Link` that variants would buy has no
+        /// user, and adding a form stays a one-line change in
+        /// [`test_forms`](super::test_forms).
+        #[route("/t/:slug")]
+        TestForm { slug: String },
+    }
 }
 
 fn main() {

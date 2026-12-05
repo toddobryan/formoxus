@@ -11,6 +11,9 @@ publish = false
 #
 # Run with `just e2e`, which builds and serves the app first. See E2E_PLAN.md.
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow = "1"
 playwright-rs = "0.20.1"

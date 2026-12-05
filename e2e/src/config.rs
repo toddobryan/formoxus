@@ -15,7 +15,7 @@ pub fn base_url() -> String {
 /// `E2E_SLOW_MO` — headed but full speed is mostly a flicker — and with
 /// `--test-threads=1`, or every test opens its own window at once. `just e2e-watch`
 /// does all three.
-pub fn headed() -> bool {
+pub(crate) fn headed() -> bool {
     matches!(
         std::env::var("E2E_HEADED").as_deref(),
         Ok("1" | "true" | "yes")
@@ -27,7 +27,7 @@ pub fn headed() -> bool {
 /// Playwright's own `slowMo`, so it slows the ACTIONS rather than sleeping
 /// between tests. 0 (the default) disables it. Note it multiplies with every
 /// action, so a whole suite at 500ms takes minutes — it is for watching one test.
-pub fn slow_mo() -> f64 {
+pub(crate) fn slow_mo() -> f64 {
     std::env::var("E2E_SLOW_MO")
         .ok()
         .and_then(|v| v.parse().ok())

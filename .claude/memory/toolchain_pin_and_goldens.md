@@ -1,6 +1,6 @@
 ---
 name: toolchain-pin-and-goldens
-description: "2026-10-21: rust-toolchain.toml pins 1.99.1 WITH rust-src; goldens flip between machines on a different stable OR a missing rust-src (core snippets vanish). CI pins must match the file"
+description: "2026-12-05: pin is 1.100.1 (was 1.99.1) WITH rust-src, in cet, formoxus AND apcsp, bumped together; goldens flip between machines on a different stable OR a missing rust-src (core snippets vanish). CI pins must match the file"
 metadata:
   type: project
 ---
@@ -22,7 +22,15 @@ flip, and both looked like a regression in `form!`'s diagnostics:
 
 **How to apply:** when a golden mismatches, first check `rustc --version` and
 `rustup component list --installed | grep rust-src` before re-blessing. Bump
-the pin deliberately: `rust-toolchain.toml` AND the three `"1.99.1"`s in
+the pin deliberately: `rust-toolchain.toml` AND the three pinned versions in
 `.github/workflows/ci.yml`, with any regenerated goldens, in one commit. The
 file overrides a CI job's installed toolchain, so `msrv` and `latest` call
 `cargo +1.90` / `cargo +stable`.
+
+**Bumped to 1.100.1 on 2026-12-05 (Todd), all three repos together**: cet
+(`main`), formoxus (`constraints`, so `main` gets it on merge) and apcsp,
+which got its first `rust-toolchain.toml` then. 1.100 re-rendered 8 of
+formoxus's 151 goldens, notes only (drops "required by a bound in this
+function" labels, adds the enclosing `impl`/`trait` line); cet's 33 did not
+change. New on 1.100: clippy `duplicated_attributes` flags a repeated
+`#[facet(cet::min = 1, cet::min = 2)]` key at compile time.

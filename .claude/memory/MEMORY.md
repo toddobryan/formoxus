@@ -83,7 +83,7 @@
 - [Server fn futures need not be Send](server_fn_futures_need_not_be_send.md) — dioxus-server runs them via `spawn_pinned`; `FormState`/`Submission` are !Send and that is fine
 - [Mutation restore keeps the mutant](mutation_restore_mtime.md) — restoring by moving a backup back leaves an old mtime: cargo/dx keep the MUTATED build; `os.utime` on restore
 - [`optional` is payload-only](optional_flag_is_payload_only.md) — the walk's `optional` = "this node IS an Option's payload"; never pass a container's down to rebuilt children; test with `bool`, not `String`
-- [Toolchain pin & goldens](toolchain_pin_and_goldens.md) — 1.99.1 + rust-src pinned 2026-10-21; a golden flips on another stable OR missing rust-src; check both before re-blessing
+- [Toolchain pin & goldens](toolchain_pin_and_goldens.md) — 1.100.1 + rust-src pinned (bumped 2026-12-05, with apcsp); a golden flips on another stable OR missing rust-src; check both before re-blessing
 - [Test-only impls need a feature](test_only_impls_need_a_feature.md) — suite-only impls: `cfg(any(test, feature = "__test-util"))` + self dev-dep; not `cfg(test)` (off for tests/), not in the suite (orphan rule)
 - [Hand-written rsx gotchas](hand_written_rsx_gotchas.md) — no statements in an rsx `for`; missing `rsx!` reads as struct literals; spread goes LAST; `extends` names an element; a `key` counts only on an iterator child or a `{…}` block's root
 - [Formoxus/darling gotchas](formoxus_darling_gotchas.md) — darling field defaults, `SpannedValue`, quote!/rsx! nesting traps

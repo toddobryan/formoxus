@@ -16,8 +16,9 @@ help: the trait `Borrow<{integer}>` is not implemented for `std::string::String`
 note: required by a bound in `formoxus::path::ItemOf::is_item`
   --> src/path.rs
    |
+   | pub trait ItemOf {
+...
    |     fn is_item<Q: ?Sized>(&self, _value: &Q)
-   |        ------- required by a bound in this associated function
    |     where
    |         Self::Item: Borrow<Q>,
    |                     ^^^^^^^^^ required by this bound in `ItemOf::is_item`

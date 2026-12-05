@@ -26,8 +26,8 @@ fn file_of(name: &str, bytes: usize) -> PathBuf {
     let dir = std::env::temp_dir().join("formoxus-e2e-upload");
     std::fs::create_dir_all(&dir).expect("a scratch directory");
     let path = dir.join(name);
-    if std::fs::metadata(&path).map(|m| m.len() as usize).ok() != Some(bytes) {
-        let data: Vec<u8> = (0..bytes).map(|i| b'a' + (i % 26) as u8).collect();
+    if std::fs::metadata(&path).map(|m| m.len()).ok() != u64::try_from(bytes).ok() {
+        let data: Vec<u8> = (b'a'..=b'z').cycle().take(bytes).collect();
         std::fs::write(&path, data).expect("a scratch file");
     }
     path

@@ -21,9 +21,9 @@ fn item_input(s: &Session, index: i32) -> playwright_rs::Locator {
 #[ignore = "e2e: needs `just e2e` (a served app + a Playwright browser)"]
 async fn moving_items_in_the_browser_reorders_the_model() -> Result<()> {
     let s = Session::open("/t/reorder").await?;
-    for (i, song) in ["a", "b", "c"].into_iter().enumerate() {
+    for (i, song) in (0..).zip(["a", "b", "c"]) {
         button(&s, "Add").click(None).await?;
-        item_input(&s, i as i32).fill(song, None).await?;
+        item_input(&s, i).fill(song, None).await?;
     }
 
     // c up past b, then a down past c: a, b, c → a, c, b → c, a, b.
@@ -47,9 +47,9 @@ async fn moving_items_in_the_browser_reorders_the_model() -> Result<()> {
 #[ignore = "e2e: needs `just e2e` (a served app + a Playwright browser)"]
 async fn the_end_items_cannot_move_past_the_ends() -> Result<()> {
     let s = Session::open("/t/reorder").await?;
-    for (i, song) in ["a", "b"].into_iter().enumerate() {
+    for (i, song) in (0..).zip(["a", "b"]) {
         button(&s, "Add").click(None).await?;
-        item_input(&s, i as i32).fill(song, None).await?;
+        item_input(&s, i).fill(song, None).await?;
     }
     expect(button(&s, "Move item 1 up"))
         .to_be_disabled()

@@ -17,7 +17,6 @@ note: required by a bound in `formoxus::field_kind::choice_field_for`
   --> src/field_kind.rs
    |
    | pub fn choice_field_for<Reg, Model, TypeAtPath, Choice>(
-   |        ---------------- required by a bound in this function
 ...
    |     Choice: IntoChoice<ValueOf<Reg, TypeAtPath>>,
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `choice_field_for`

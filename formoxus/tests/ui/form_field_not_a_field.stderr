@@ -24,7 +24,6 @@ note: required by a bound in `formoxus::field_kind::named_field`
   --> src/field_kind.rs
    |
    | pub fn named_field<M, P, F>(_: fn(&M) -> &P, field: F) -> NodeCtor
-   |        ----------- required by a bound in this function
    | where
    |     F: Field<Value = P> + Send + Sync,
    |        ^^^^^^^^^^^^^^^^ required by this bound in `named_field`

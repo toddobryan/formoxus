@@ -23,8 +23,9 @@ help: the trait `LeafWidget` is not implemented for `Chips`
 note: required by a bound in `formoxus::field_kind::WidgetSlot::<false>::add`
   --> src/field_kind.rs
    |
+   | impl WidgetSlot<false> {
+...
    |     pub fn add<M: Clone + std::fmt::Debug + Facet<'static>>(
-   |            --- required by a bound in this associated function
 ...
    |         widget: impl LeafWidget,
    |                      ^^^^^^^^^^ required by this bound in `WidgetSlot::<false>::add`
@@ -54,5 +55,7 @@ help: the trait `LeafWidget` is not implemented for `Chips`
 note: required by a bound in `formoxus::field_kind::WidgetSlot::<false>::failure`
   --> src/field_kind.rs
    |
+   | impl WidgetSlot<false> {
+...
    |     pub const fn failure<LW: LeafWidget>(
    |                              ^^^^^^^^^^ required by this bound in `WidgetSlot::<false>::failure`

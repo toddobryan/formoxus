@@ -30,12 +30,9 @@ fn shelves(s: &Session) -> Locator {
 
 /// Type `titles` into the draft shelf, one new title each, then add it.
 async fn add(s: &Session, titles: &[&str]) -> Result<()> {
-    for (i, title) in titles.iter().enumerate() {
+    for (i, title) in (0..).zip(titles) {
         add_title(s).click(None).await?;
-        let input = s
-            .page
-            .locator(".fx-set-adder input[type=\"text\"]")
-            .nth(i as i32);
+        let input = s.page.locator(".fx-set-adder input[type=\"text\"]").nth(i);
         expect(input.clone()).to_be_visible().await?;
         input.fill(title, None).await?;
     }

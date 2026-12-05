@@ -42,7 +42,7 @@ jobs:
       - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@nextest
       # --workspace, not a bare run: the examples crate is a member but NOT a
@@ -59,7 +59,7 @@ jobs:
       - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
@@ -73,7 +73,7 @@ jobs:
       - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@v2
       # Denies broken intra-doc links, which is the failure mode that matters
       # while the crate's ~179 undocumented public items are being written up:
