@@ -1,0 +1,34 @@
+[package]
+name = "cet-macros"
+description = "Proc macros behind cet's model constraints. Not useful on its own — depend on `cet` instead"
+keywords = ["facet", "validation", "macros"]
+categories = ["development-tools"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+# Run when a MODEL compiles, so as little as possible, and no `syn`: both
+# macros take a token or two, which `proc_macro` reads unaided. Neither
+# dependency reaches the model's own binary; a proc macro's dependencies are
+# built for the compiler, not linked into the crate that calls it.
+[dependencies]
+# `pattern`'s check. The workspace's version, which `formoxus` matches values
+# with at run time and `formoxus-macros` checks `form!`'s patterns with, so
+# all three agree on what compiles.
+regress = { workspace = true }
+# A string literal's value, escapes and raw strings included. No dependencies
+# with its default features (none).
+litrs = { version = "1.1.0" }
+
+[dev-dependencies]
+googletest = { workspace = true }
+trybuild = { workspace = true }

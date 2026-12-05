@@ -1,0 +1,5 @@
+error: unknown `cet` constraint
+ --> tests/ui/error_at_the_token.rs:9:24
+  |
+9 | const ATTR: () = attr!(mni = 1);
+  |                        ^^^

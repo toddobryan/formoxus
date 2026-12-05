@@ -1,6 +1,6 @@
 ---
 name: cet-constraints-probe
-description: "PROVEN 2026-11-25 (facet 0.46.5): a hand-written `cet::__attr!` (probed as `facetous`) types each constraint BY THE FIELD (derive passes `$field:tt : $ty:ty`); misuse = compile errors; const fn reads type- and field-level keys"
+description: "RE-PROBED 2026-12-04 (MODEL_CONSTRAINTS_PLAN box 2): value arrives `| 1` with NO `=`; unique_together via offset_of!(Self, f); @const on generic structs; cet-macros for pattern + spanned errors; reader needs one unsafe; 0.50-rc.7 same. PROVEN 2026-11-25 (facet 0.46.5): a hand-written `cet::__attr!` (probed as `facetous`) types each constraint BY THE FIELD (derive passes `$field:tt : $ty:ty`); misuse = compile errors; const fn reads type- and field-level keys"
 metadata:
   type: project
 ---
@@ -13,7 +13,8 @@ it was for became `cet` on 2026-11-29 ([[cet-crate]]), so the text below says
 to `cet::__attr!`. Which constraints it will carry is
 [[model-constraints-split]]. Nothing here is built yet.
 
-1. **The facet derive calls `ns::__attr!(@const? @ns { ns } key { field : Type | = value })`**
+1. **The facet derive calls `ns::__attr!(@const? @ns { ns } key { field : Type | value })`**
+   (CORRECTED 2026-12-04: 0.46.5 sends NO `=`; facet's own arms accept both, which is where `| = value` came from; match `| $(=)? $v:expr`)
    for a field-level `#[facet(ns::key = value)]` (container level: `key { }` /
    `key { | args }`). So the namespace crate may HAND-WRITE `#[macro_export]
    macro_rules! __attr` and see the field's type. `define_attr_grammar!` only
@@ -46,3 +47,16 @@ to `cet::__attr!`. Which constraints it will carry is
    worth it. `use cet as c;` + `c::min` works but is not recommended.
 
 Relates to [[facet-validate-crate]], [[models-stay-plain]], [[facet-proxy-hook]].
+
+9. **Re-probed 2026-12-04, MODEL_CONSTRAINTS_PLAN box 2** (details there):
+   `unique_together { | name, parent }` (no parens) checked by
+   `offset_of!(Self, name)` in the `&const`, rustc's own "no field" error at the
+   name; `@const` prefix on every call for a struct with type/const params, so
+   every payload is `&const {…}`; flags store `&()`; `pattern` reaches a
+   `cet-macros` proc macro inside ONE invisible group; `compile_error!` from
+   `__attr!` points at `derive(Facet)`, so a proc-macro `__error!(tok "msg")`
+   respans it; `computed` can require `Default` via a `const fn __default<T:
+   Default>()`; the reader needs one `unsafe` (`Peek::unchecked_new` on the
+   attr's ptr+shape; no safe OxRef→Peek in 0.46.5 or 0.50-rc.7). 0.50.0-rc.7:
+   identical `__attr!` calls; `Attr` fields became methods, `TypeOps`
+   non-exhaustive.

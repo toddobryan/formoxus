@@ -21,3 +21,8 @@ mod password;
 
 pub use email::{Email, EmailError};
 pub use password::Password;
+
+// Reached as `$crate::__pattern!` and `$crate::__error!` from the
+// constraint grammar's `__attr!`, so the model never names `cet-macros`.
+#[doc(hidden)]
+pub use cet_macros::{__error, __pattern};

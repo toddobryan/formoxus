@@ -1,0 +1,7 @@
+error: cet's `__error!` takes a token and a string literal
+ --> tests/ui/error_misused.rs:2:18
+  |
+2 | const ATTR: () = cet_macros::__error!(oops);
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `cet_macros::__error` (in Nightly builds, run with -Z macro-backtrace for more info)

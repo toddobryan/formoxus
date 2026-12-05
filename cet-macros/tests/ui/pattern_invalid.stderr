@@ -1,0 +1,5 @@
+error: `pattern` is not a valid regular expression: Empty class set operand
+ --> tests/ui/pattern_invalid.rs:3:46
+  |
+3 | const PATTERN: &str = cet_macros::__pattern!("[a-");
+  |                                              ^^^^^

@@ -1,0 +1,5 @@
+error: `cet::pattern` takes a string literal, so that it can be checked when the model compiles
+ --> tests/ui/pattern_not_a_string.rs:2:46
+  |
+2 | const PATTERN: &str = cet_macros::__pattern!(42);
+  |                                              ^^

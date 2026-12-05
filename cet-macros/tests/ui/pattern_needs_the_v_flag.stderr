@@ -1,0 +1,5 @@
+error: `pattern` is not a valid regular expression: Invalid class set range
+ --> tests/ui/pattern_needs_the_v_flag.rs:2:46
+  |
+2 | const PATTERN: &str = cet_macros::__pattern!("[a-]");
+  |                                              ^^^^^^

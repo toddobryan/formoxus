@@ -1,0 +1,5 @@
+error: `pattern` is not a valid regular expression: Unbalanced parenthesis
+ --> tests/ui/pattern_through_macro_rules.rs:9:29
+  |
+9 | const PATTERN: &str = attr!("(unclosed");
+  |                             ^^^^^^^^^^^

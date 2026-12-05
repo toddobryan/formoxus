@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "cet",
+    "cet-macros",
     "formoxus",
     "formoxus-spec",
     "formoxus-macros",
@@ -16,12 +17,13 @@ members = [
 # `#[ignore]`d: `--workspace` compiles them and runs none. `just e2e` runs them.
 default-members = [
     "cet",
+    "cet-macros",
     "formoxus",
     "formoxus-spec",
     "formoxus-macros",
 ]
 
-# Shared by all four published crates, so a version bump or a license change is one
+# Shared by all five published crates, so a version bump or a license change is one
 # edit rather than two that can drift.
 [workspace.package]
 version = "0.1.0"
@@ -132,3 +134,4 @@ formoxus-macros = { path = "formoxus-macros", version = "0.1.0" }
 formoxus = { path = "formoxus" }
 formoxus-spec = { path = "formoxus-spec", version = "0.1.0" }
 cet = { path = "cet", version = "0.1.0" }
+cet-macros = { path = "cet-macros", version = "0.1.0" }

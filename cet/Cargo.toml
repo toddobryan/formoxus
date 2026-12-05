@@ -18,6 +18,9 @@ workspace = true
 # it. formoxus always depends on it, and gives every type here a field.
 [dependencies]
 facet = { workspace = true }
+# Its macros check a model's constraints while the model compiles; its
+# `regress` runs in the compiler and is never linked into the model.
+cet-macros = { workspace = true }
 # `Email`'s check: WHATWG's "valid email address" rule, the one the
 # browser's `type=email` uses, plus SMTP's length limits. 104 lines, `no_std`,
 # one dependency (`winnow`). See CET_PLAN.md decision D.
