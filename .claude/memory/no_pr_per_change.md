@@ -1,6 +1,6 @@
 ---
 name: no-pr-per-change
-description: Todd does NOT want a pull request for each piece of work; commit (and push when he says so) instead. PRs only when he asks for one
+description: "Todd does NOT want a PR per piece of work; commit (push when he says so). Memory/notes: ride along mid-work, but at the END of a session commit + push them by default"
 metadata:
   type: feedback
 ---
@@ -27,9 +27,22 @@ the project, please do commit them."
 
 **END OF SESSION exception (Todd, 2026-10-09):** when he stops for the day,
 "Commit and push the latest, even if it is just the next_session file." The
-handoff has to reach the other machine (home ↔ school), so at a stopping
-point offer to commit and push memory on its own rather than leaving it
-uncommitted.
+handoff has to reach the other machine (home ↔ school).
+
+**Refined 2026-12-06 (Todd): decide by whether work is continuing.**
+
+1. **Work is continuing** (more tasks this session, so a code commit is
+   likely soon): leave memory and notes in the working tree; the next
+   commit picks them up. Don't commit them on their own.
+2. **They are written at the end of a work session** (a wrap-up, a
+   decision recorded as the last thing, a handoff): DEFAULT to committing
+   and pushing them on their own, without asking first, so Todd has them
+   on whichever computer he picks up on. Say that it was done.
+
+Why: on 2026-12-06 I recorded the publishing decision as the session's last
+act and said it would wait for the next code commit; Todd had to ask for
+the commit and push. "If we add notes or memory at the end of a work
+session (like this), we should default to committing and pushing them."
 
 So they DO still get committed and pushed, which is what keeps `.claude/memory/`
 authoritative and able to cross machines — the radio-group handover worked

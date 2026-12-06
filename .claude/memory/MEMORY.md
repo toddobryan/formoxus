@@ -22,7 +22,7 @@
 - [Model constraints split](model_constraints_split.md) — DECIDED 2026-12-04: which constraints go on the model (cet::min… unique, readonly, computed), which the type says (empty text = None), which in table!/form!
 - [Transparent not followed](transparent_not_followed.md) — DECIDED 2026-11-26 (W): no newtype is special; register via `fields::Newtype<T, F>`; fallback only if obnoxious
 - [Compile-time type registry](compile_time_type_registry_probe.md) — BUILT 2026-11-27 (plan AB; guide = `type_registry.rs` module docs): `types!` lists, libraries by replay, per-form lists, app list installed as overrides; probe evidence
-- [No PR per change](no_pr_per_change.md) — commit/push only when told; no standalone memory commits; `just hooks` once per machine for the fmt pre-commit hook
+- [No PR per change](no_pr_per_change.md) — commit/push only when told; memory rides along mid-work, but at END of a session commit+push it by default; `just hooks` once per machine for the fmt pre-commit hook
 
 ## Plan
 - [MVP scope](mvp_scope.md) — road to publish, 2026-11-24: custom fields (#28) → grammar docs (A1) → re-export audit → doc pass (A2) → `wasm-opt`; #26 after publishing
