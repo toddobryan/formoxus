@@ -16,10 +16,10 @@
 - [One function, not two](feedback_one_function_not_two.md) — extend an existing function (tag/param/enum) over adding a near-duplicate; migration cost alone does not win
 - [Hard to misuse, then docs](feedback_hard_to_misuse.md) — a wrong use that compiles: reshape the API so it takes effort (pub(crate) + one method doing every step); docs are the fallback
 - [Raise parked gaps when built on](feedback_raise_parked_gaps_when_built_on.md) — new code on a path a known-limitation comment/`*_yet` test warns about: say so; #13 came from one
-- [Models stay plain](models_stay_plain.md) — no formoxus/storage-specific attributes on models, even dependency-free ones; consumer-agnostic constraints may sit on them
+- [Models stay plain](models_stay_plain.md) — no consumer-named attributes (formoxus::, ithell::) on models, even dependency-free ones; vocabulary crates naming no consumer (cet::, cet_storage::) may (revised 2026-12-07)
 - [Renderable](renderable.md) — DECIDED 2026-11-29 (box 12): leaves, groups of NAMED fields, lists, sets of anything but Option; unlisted tuple structs refused; why
 - [cet crate](cet_crate.md) — OWN REPO since 2026-12-04 (github.com/toddobryan/cet at ../cet, path dep until publish); value types + model constraints; NO feature gate
-- [Model constraints split](model_constraints_split.md) — DECIDED 2026-12-04: which constraints go on the model (cet::min… unique, readonly, computed), which the type says (empty text = None), which in table!/form!
+- [Model constraints split](model_constraints_split.md) — DECIDED 2026-12-04: which constraints go on the model (cet::min…; cet_storage::unique, readonly, computed since 2026-12-07), which the type says (empty text = None), which in table!/form!
 - [Transparent not followed](transparent_not_followed.md) — DECIDED 2026-11-26 (W): no newtype is special; register via `fields::Newtype<T, F>`; fallback only if obnoxious
 - [Compile-time type registry](compile_time_type_registry_probe.md) — BUILT 2026-11-27 (plan AB; guide = `type_registry.rs` module docs): `types!` lists, libraries by replay, per-form lists, app list installed as overrides; probe evidence
 - [No PR per change](no_pr_per_change.md) — commit/push only when told; memory rides along mid-work, but at END of a session commit+push it by default; `just hooks` once per machine for the fmt pre-commit hook

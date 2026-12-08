@@ -1,6 +1,6 @@
 ---
 name: models-stay-plain
-description: "Todd 2026-11-25: NO formoxus-specific (or storage-specific) attributes on models, not even dependency-free `formoxus::proxy`; consumer-agnostic facts (bounds, lengths, patterns) MAY sit on the model in a neutral vocabulary"
+description: "Todd 2026-11-25, revised 2026-12-07: NO consumer-named attributes on models (`formoxus::`, `ithell::`), not even dependency-free `formoxus::proxy`; attributes from vocabulary crates naming no consumer (`cet::`, `cet_storage::`) MAY sit on the model"
 metadata:
   type: feedback
 ---
@@ -26,3 +26,11 @@ function-like (call-site expansion) exists to avoid ([[storage-separate-from-mod
 model type for one consumer's sake, stop and find the layer-side route (registry
 keyed by `Shape`, call-site macro, local wrapper type). Ask "would any other
 consumer care about this fact?" before proposing it on the model.
+
+**Revised 2026-12-07 (Todd, `CET_STORAGE_DECISIONS.md`):** a model may carry
+attributes from SEVERAL vocabulary crates, one per kind of fact, as long as
+none is named for one consumer. `cet::` (true of the data anywhere) and
+`cet_storage::` (`unique`, `readonly`, `computed`, `unique_together`: true
+once stored) both qualify; Todd expects more such crates. `ithell::` and
+`formoxus::` stay ruled out. The test is now "is the crate named for a
+consumer?", not "is it storage-flavoured?".

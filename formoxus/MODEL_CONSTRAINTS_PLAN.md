@@ -1,5 +1,15 @@
 # Model constraints in formoxus: applying `cet`'s
 
+**Note, 2026-12-07:** `unique`, `unique_together`, `readonly` and
+`computed` moved out of `cet` into a sibling crate, `cet-storage`, in the
+`cet` repo (its `CET_STORAGE_DECISIONS.md`): a model writes
+`#[facet(cet_storage::readonly)]` and the rest, and they are read with
+`cet_storage::StorageDescriptor`, not `cet`'s reader, which is now
+`cet::FieldDescriptor`. What they mean, and decisions H, I and J below,
+did not change. So box 5 makes formoxus depend on `cet-storage` too, and
+`form!`'s refusal of a `computed` field (box 4) reads it there. Nothing
+built yet reads any of them, so no code changed.
+
 Status: 2026-12-04. Split the same day from the plan of the same name, which
 moved with `cet` into its own repo (github.com/toddobryan/cet, checked out
 beside this one as `../cet`, `MODEL_CONSTRAINTS_PLAN.md` at its root, with
@@ -47,7 +57,8 @@ the wire with `form!`'s words, and sends the HTML attribute.
    time.
 3. **`readonly` and `computed`** change how formoxus renders and accepts a
    form (decisions H and I). **`unique` and `unique_together`** are carried
-   and read by nothing in formoxus (decision J).
+   and read by nothing in formoxus (decision J). All four are
+   `cet-storage`'s since 2026-12-07, read with `StorageDescriptor`.
 
 ## Decisions
 
@@ -234,7 +245,8 @@ is split (this 2 is formoxus's part), and its 5 to 10 are this 3 to 8.
 
 - [ ] **5.** (split per L) `readonly` and `computed`: rendering, the
   `Default` fill, `form_for` marking the state, and
-  `Submission::accept_over`.
+  `Submission::accept_over`. Read with `cet_storage::StorageDescriptor`,
+  so formoxus gains `cet-storage` as a dependency here.
 
 - [ ] **6.** (Claude) `unique` and `unique_together`: a test that they are
   carried and ignored, and the docs showing `reject_field` for a store's
