@@ -87,7 +87,7 @@ async fn a_key_the_list_never_offered_is_refused() -> Result<()> {
         let s = open_loaded(path).await?;
         let select = combobox(&s, "Question");
         select
-            .evaluate::<(), ()>("el => el.add(new Option('Ninety-nine', 'q99'))", None)
+            .evaluate::<()>("el => el.add(new Option('Ninety-nine', 'q99'))", ())
             .await?;
         select.select_option("q99", None).await?;
         submit(&s).click(None).await?;

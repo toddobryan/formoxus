@@ -150,7 +150,7 @@ async fn an_error_describes_the_field_without_renaming_it() -> Result<()> {
     // Clean, there is nothing to point at, and a reference to a list that is
     // not rendered would itself be a defect.
     let described: bool = named(&s, "Name")
-        .evaluate("el => el.hasAttribute('aria-describedby')", None::<()>)
+        .evaluate("el => el.hasAttribute('aria-describedby')", ())
         .await?;
     assert!(!described, "a clean field must not carry aria-describedby");
 
@@ -172,7 +172,7 @@ async fn an_error_describes_the_field_without_renaming_it() -> Result<()> {
                 const target = id && document.getElementById(id); \
                 return target ? target.textContent : null; \
             }",
-            None::<()>,
+            (),
         )
         .await?;
     assert_eq!(description.as_deref(), Some("This field is required."));

@@ -17,7 +17,7 @@ pub async fn expect_focused(locator: &Locator) -> Result<()> {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         let focused: bool = locator
-            .evaluate("el => el === document.activeElement", None::<()>)
+            .evaluate("el => el === document.activeElement", ())
             .await?;
         if focused {
             return Ok(());

@@ -56,7 +56,7 @@ clippy-web:
 
 # Run the browser tests against a throwaway server, then kill it (and its
 # children). Deliberately NOT part of `just ci`: it needs a browser, which CI
-# does not have. Install one once with `npx playwright@1.64.1 install chromium`.
+# does not have. Install one once with `npx playwright@1.65.2 install chromium`.
 #
 # `--features e2e-testing` is what renders the hidden `#app-ready` element every
 # test waits for. Without it the tests hang on a marker that never appears.
