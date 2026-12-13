@@ -119,8 +119,7 @@ fn the_dropped_key_is_not_among_the_forms_values() {
     expect_that!(
         form.collect_values()
             .get("state")
-            .map(String::as_str)
-            .unwrap_or_default(),
+            .map_or_default(String::as_str),
         eq("")
     );
     expect_that!(

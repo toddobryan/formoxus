@@ -83,8 +83,7 @@ where
     form.collect_errors()
         .fields
         .get(path)
-        .map(|found| found.iter().map(|m| m.0.clone()).collect())
-        .unwrap_or_default()
+        .map_or_default(|found| found.iter().map(|m| m.0.clone()).collect())
 }
 
 // ── One leaf, not an enum ────────────────────────────────────────────────

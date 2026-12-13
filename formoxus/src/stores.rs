@@ -27,7 +27,7 @@ impl ValuesView {
     /// reader to `path` alone, so a write to another field does not wake it.
     pub fn get(&self, path: &NodePath) -> String {
         let slot = self.0.get_unchecked(path.clone());
-        slot.try_read().map(|v| v.clone()).unwrap_or_default()
+        slot.try_read().map_or_default(|v| v.clone())
     }
 
     /// [`get`](Self::get) without subscribing: for an event handler, or a

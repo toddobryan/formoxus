@@ -24,9 +24,12 @@ default-members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-# facet 0.46.5 requires 1.90 and is the highest floor in the tree (dioxus asks
-# only 1.83). Derived from the dependency, NOT verified by building on 1.90.
-rust-version = "1.90"
+# cet requires 1.100 and is the highest floor in the tree: its own floor is
+# smallvec 2.0.0-rc.1's, which facet-reflect 0.46.5 pulls in (it asks for any
+# smallvec 2 pre-release, and resolver 2 picks the newest). This said 1.90,
+# facet's floor, until cet raised its own. It equals the pinned toolchain, so
+# there is no `just msrv` until the pin moves past it.
+rust-version = "1.100"
 authors = ["Todd O'Bryan <toddobryan@gmail.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toddobryan/formoxus"

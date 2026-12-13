@@ -92,8 +92,7 @@ where
         .collect_errors()
         .fields
         .get(path)
-        .map(|errors| errors.iter().map(|e| e.0.clone()).collect())
-        .unwrap_or_default()
+        .map_or_default(|errors| errors.iter().map(|e| e.0.clone()).collect())
 }
 
 /// The control: without the spec, 500 is a perfectly good `u32`.

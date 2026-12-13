@@ -7,7 +7,9 @@ serve-log:
     dx serve -p formoxus-examples --log-to-file /tmp/dx-formoxus.log
 
 # Everything CI runs, in CI's order, so a red build is reproducible locally.
-ci: fmt clippy test docs msrv
+# No `msrv`: the floor (Cargo.toml) equals the pinned toolchain, so the
+# pinned jobs already check it. Add it back once the pin moves past 1.100.
+ci: fmt clippy test docs
 
 fmt:
     cargo fmt --all --check
@@ -32,11 +34,6 @@ test:
 # nothing else reads: before 2026-11-08 they had drifted to ten broken ones.
 docs:
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
-
-# The floor we claim in Cargo.toml and the README. Published crates only, and
-# `check` not `test`: dev-dependencies are ours, not a consumer's.
-msrv:
-    cargo +1.90 check -p formoxus -p formoxus-spec -p formoxus-macros
 
 # Both builds the gallery has to satisfy — the browser one and the host one.
 check-web:

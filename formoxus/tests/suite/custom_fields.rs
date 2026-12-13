@@ -118,8 +118,7 @@ fn refused_at(errors: &FormErrors, path: &str) -> Vec<String> {
     errors
         .fields
         .get(path)
-        .map(|errors| errors.iter().map(|e| e.0.clone()).collect())
-        .unwrap_or_default()
+        .map_or_default(|errors| errors.iter().map(|e| e.0.clone()).collect())
 }
 
 // ═════════════════════════════════════════════════════════════════════════

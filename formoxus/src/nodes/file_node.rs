@@ -217,8 +217,7 @@ impl Node for FileNode {
             errors.extend(
                 self.validator
                     .as_ref()
-                    .map(|v| v.messages_for(self))
-                    .unwrap_or_default(),
+                    .map_or_default(|v| v.messages_for(self)),
             );
         }
         let is_valid = errors.is_empty();

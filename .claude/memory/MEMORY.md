@@ -3,7 +3,7 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here** — this file is truncated past ~24KB.
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — **2026-12-04**: `cet` merged (not pushed); MODEL_CONSTRAINTS_PLAN on `constraints`: all decided but A (trait impl list); #18 startup walk is the next plan
+- [**START HERE: next session**](next_session.md) — **2026-12-13**: renamed-enum fix + rust-version 1.100 (uncommitted); **2026-12-04**: `cet` merged (not pushed); MODEL_CONSTRAINTS_PLAN on `constraints`: all decided but A (trait impl list); #18 startup walk is the next plan
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
 - [Straight double quotes](feedback_straight_quotes.md) — emitted text quotes values as `Remove "x"`, never curly or single; HTML tests see `&#34;`

@@ -593,7 +593,7 @@ impl Input {
         let mut replaced_already = vec![false; self.included.len()];
         let mut kind_checks = Vec::new();
         for entry in entries.iter().filter(|e| e.replace) {
-            let segs = type_path(&entry.ty).map(segments).unwrap_or_default();
+            let segs = type_path(&entry.ty).map_or_default(segments);
             let found = segs.split_first().and_then(|(krate, rest)| {
                 let path = rest.join("::");
                 self.included
@@ -729,7 +729,7 @@ impl Input {
         // entry. Caught here when the entry spells the crate path; an
         // imported name slips through to rustc's E0119.
         for entry in entries.iter().filter(|e| !e.replace) {
-            let segs = type_path(&entry.ty).map(segments).unwrap_or_default();
+            let segs = type_path(&entry.ty).map_or_default(segments);
             if let Some((krate, rest)) = segs.split_first() {
                 let path = rest.join("::");
                 if self
@@ -922,13 +922,11 @@ impl Input {
         }
         let mut items = Vec::new();
         for entry in entries.iter().filter(|e| !e.replace) {
-            let path = type_path(&entry.ty)
-                .map(|p| {
-                    let segs = segments(p);
-                    let from = usize::from(segs.first().is_some_and(|s| s == "crate"));
-                    segs[from..].join("::")
-                })
-                .unwrap_or_default();
+            let path = type_path(&entry.ty).map_or_default(|p| {
+                let segs = segments(p);
+                let from = usize::from(segs.first().is_some_and(|s| s == "crate"));
+                segs[from..].join("::")
+            });
             let how = entry
                 .how
                 .as_ref()

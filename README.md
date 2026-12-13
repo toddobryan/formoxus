@@ -227,9 +227,10 @@ each attribute on the field against the widget's `EXTENDS`.
 
 ## Minimum supported Rust version
 
-**1.90**, inherited from `facet`. This is derived from the dependency rather
-than verified by building on that exact toolchain, and it is not currently
-treated as a semver-stable guarantee.
+**1.100**, inherited from `cet` (whose floor comes from `smallvec`
+2.0.0-rc.1, which `facet-reflect` pulls in). It equals the toolchain this
+repo is pinned to, so every CI build checks it. It is not currently treated
+as a semver-stable guarantee.
 
 ## License
 

@@ -176,7 +176,7 @@ fn good_paths_land_and_every_bad_path_is_named() {
             .collect(),
         };
         let outcome = form.distribute_errors(&reply);
-        let problem = outcome.err().map(|e| e.to_string()).unwrap_or_default();
+        let problem = outcome.err().map_or_default(|e| e.to_string());
         rsx! {
             p { "{problem}" }
             { form.render(using_fns! {}) }

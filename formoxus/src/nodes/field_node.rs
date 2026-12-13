@@ -85,7 +85,7 @@ impl LeafArgs<'_> {
             help_text: spec.and_then(|s| s.help_text.clone()),
             validator: spec.and_then(|s| s.validator.clone()),
             optional: self.optional,
-            attrs: spec.map(|s| s.attrs.clone()).unwrap_or_default(),
+            attrs: spec.map_or_default(|s| s.attrs.clone()),
             widget: widget.clone(),
             value,
             field,
@@ -490,8 +490,7 @@ impl<F: Field> Node for FieldNode<F> {
                 let messages = self
                     .validator
                     .as_ref()
-                    .map(|validator| validator.messages_for(self))
-                    .unwrap_or_default();
+                    .map_or_default(|validator| validator.messages_for(self));
                 errors.extend(messages);
             }
         }

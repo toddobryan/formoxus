@@ -366,8 +366,7 @@ impl Node for VariantNode {
                     let errors = self
                         .validator
                         .as_ref()
-                        .map(|validator| validator.messages_for(self))
-                        .unwrap_or_default();
+                        .map_or_default(|validator| validator.messages_for(self));
                     is_valid = errors.is_empty();
                     out.insert(my_path, errors);
                 }
@@ -505,7 +504,21 @@ impl Node for VariantNode {
                 // The one thing a plain struct node doesn't do: lock in the
                 // variant before writing its fields, so `Partial::build`
                 // materializes the right one.
-                partial = partial.select_variant_named(variant)?;
+                //
+                // formoxus names a variant by its Rust name (`Single`), but
+                // `select_variant_named` matches facet's effective name, the
+                // one `#[facet(rename_all = …)]` or `rename` gives it
+                // (`single`). So translate: find the variant by the name we
+                // hold, and select it by its effective name. A name matching
+                // no variant can't reach here (`choose_variant` and the wire
+                // both check it), but if one did, facet's own error says so.
+                let facet_name = self
+                    .enum_type
+                    .variants
+                    .iter()
+                    .find(|v| v.name == variant.as_str())
+                    .map_or(variant.as_str(), |v| v.effective_name());
+                partial = partial.select_variant_named(facet_name)?;
                 for m in &self.nodes {
                     partial = m.write_into(partial)?;
                 }

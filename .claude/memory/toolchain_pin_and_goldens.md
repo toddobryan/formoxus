@@ -24,8 +24,10 @@ flip, and both looked like a regression in `form!`'s diagnostics:
 `rustup component list --installed | grep rust-src` before re-blessing. Bump
 the pin deliberately: `rust-toolchain.toml` AND the three pinned versions in
 `.github/workflows/ci.yml`, with any regenerated goldens, in one commit. The
-file overrides a CI job's installed toolchain, so `msrv` and `latest` call
-`cargo +1.90` / `cargo +stable`.
+file overrides a CI job's installed toolchain, so `latest` calls
+`cargo +stable`. (There is no `msrv` job since 2026-12-13: the floor rose to
+1.100, cet's, which equals the pin, as cet and ithell already did; re-add it
+when the pin moves past 1.100.)
 
 **Bumped to 1.100.1 on 2026-12-05 (Todd), all three repos together**: cet
 (`main`), formoxus (`constraints`, so `main` gets it on merge) and apcsp,

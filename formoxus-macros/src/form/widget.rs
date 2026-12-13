@@ -74,11 +74,7 @@ impl WidgetRef {
     pub(crate) fn written(&self) -> String {
         match &self.kind {
             WidgetKind::Named { name, .. } => name.to_string(),
-            WidgetKind::Path(path) => path
-                .segments
-                .last()
-                .map(|s| s.ident.to_string())
-                .unwrap_or_default(),
+            WidgetKind::Path(path) => path.segments.last().map_or_default(|s| s.ident.to_string()),
         }
     }
 

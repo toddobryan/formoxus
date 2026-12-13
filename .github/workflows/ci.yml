@@ -25,7 +25,13 @@ env:
 # Bumping PINNED is then a deliberate commit that carries any regenerated
 # goldens with it. The pin is rust-toolchain.toml's, repeated here; keep the
 # two equal. Because that file overrides whatever toolchain a job installs,
-# the msrv and latest jobs name theirs with `cargo +…`.
+# the latest job names its own with `cargo +…`.
+#
+# No msrv job: the floor in Cargo.toml (1.100, cet's) equals the pin, so the
+# gating jobs check it. When the pin moves past it, add one back that runs
+# `cargo +<floor> check -p formoxus -p formoxus-spec -p formoxus-macros`:
+# the published crates only, and `check` not `test`, since dev-dependencies
+# are ours, not a consumer's.
 #
 # ── Why every job clones `cet` ───────────────────────────────────────────
 #
@@ -81,22 +87,6 @@ jobs:
       - run: cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
-
-  msrv:
-    name: msrv 1.90
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.90"
-      - uses: Swatinem/rust-cache@v2
-      # The three PUBLISHED crates only, and `check` rather than `test`: what a
-      # consumer needs is that the library builds. Dev-dependencies are ours,
-      # not theirs, and holding them to the same floor would raise the floor
-      # for no one's benefit.
-      - run: cargo +1.90 check -p formoxus -p formoxus-spec -p formoxus-macros
 
   latest:
     name: latest stable (non-gating)

@@ -1752,8 +1752,7 @@ fn style_statement(input: ParseStream<'_>, after_another: bool) -> Result<StyleS
         Ok(ident) => ident.to_string(),
         Err(_) => fork
             .parse::<LitStr>()
-            .map(|s| format!("\"{}\"", s.value()))
-            .unwrap_or_default(),
+            .map_or_default(|s| format!("\"{}\"", s.value())),
     };
     let key = css_name(input, "style property", "")?;
     // `font_family: Inter, serif` ends the declaration at the comma, so

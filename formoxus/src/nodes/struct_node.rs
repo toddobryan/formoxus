@@ -79,8 +79,7 @@ impl Node for StructNode {
             let errors = self
                 .validator
                 .as_ref()
-                .map(|validator| validator.messages_for(self))
-                .unwrap_or_default();
+                .map_or_default(|validator| validator.messages_for(self));
             is_valid = errors.is_empty();
             out.insert(my_path, errors);
         }

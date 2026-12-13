@@ -648,35 +648,33 @@ fn list_node(
     optional: bool,
     errors: &mut ErrorsByPath,
 ) -> Box<dyn Node> {
-    let items: Vec<Box<dyn Node>> = peek
-        .map(|p| {
-            let list = p
-                .into_list()
-                .expect("shape said list, so the value peeks as one");
-            list.iter()
-                .enumerate()
-                .map(|(i, element)| {
-                    // An item's KEY is its name — not its index. At construction
-                    // the two coincide, but they part company the moment an item
-                    // is inserted or removed; see `item_segment`. And unlike
-                    // `struct_node`, which passes `prefix` straight through,
-                    // nothing upstream has qualified this on yet, so do it here.
-                    // Keeping this in step with `collect_values` is what keeps
-                    // the leaf paths and the store keys the same strings.
-                    let item = item_segment(i);
-                    node_for_shape(
-                        shape,
-                        &item,
-                        Some(element),
-                        walk,
-                        &prefix.join_item(i),
-                        /* optional */ false,
-                        errors,
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let items: Vec<Box<dyn Node>> = peek.map_or_default(|p| {
+        let list = p
+            .into_list()
+            .expect("shape said list, so the value peeks as one");
+        list.iter()
+            .enumerate()
+            .map(|(i, element)| {
+                // An item's KEY is its name — not its index. At construction
+                // the two coincide, but they part company the moment an item
+                // is inserted or removed; see `item_segment`. And unlike
+                // `struct_node`, which passes `prefix` straight through,
+                // nothing upstream has qualified this on yet, so do it here.
+                // Keeping this in step with `collect_values` is what keeps
+                // the leaf paths and the store keys the same strings.
+                let item = item_segment(i);
+                node_for_shape(
+                    shape,
+                    &item,
+                    Some(element),
+                    walk,
+                    &prefix.join_item(i),
+                    /* optional */ false,
+                    errors,
+                )
+            })
+            .collect()
+    });
 
     let spec = walk.spec_for(prefix);
     // A blank list with a minimum starts with that many blank items, as
@@ -783,67 +781,65 @@ fn set_node(
         .and_then(|s| s.sort_by.clone())
         .unwrap_or_else(|| SetOrder::default_for(shape, prefix));
 
-    let items: Vec<Box<dyn Node>> = peek
-        .map(|p| {
-            let mut items: Vec<Peek<'_, 'static>> = match p.shape().def {
-                // Only a list: a set cannot hold a duplicate. Before the sort
-                // and the keys, so the keys have no gaps and the first render
-                // shows what will be saved (`SETS_PLAN.md` 5c).
-                Def::List(_) => {
-                    let mut items: Vec<Peek<'_, 'static>> =
-                        p.into_list().expect("just matched").iter().collect();
-                    retain_first(&mut items, |a, b| a == b);
-                    items
-                }
-                Def::Set(_) => p.into_set().expect("just matched").iter().collect(),
-                _ => panic!(
-                    "{prefix}: `set_node` should only be called on a set or list, not `{}`",
-                    p.shape()
-                ),
-            };
-            comparator.item_order.sort_peeks(&mut items);
-            let mut kept: Vec<Box<dyn Node>> = Vec::with_capacity(items.len());
-            let mut dropped = 0;
-            for element in items {
-                // An item's KEY is its name — not its index. At construction
-                // the two coincide, but they part company the moment an item
-                // is added or removed; see `item_segment`. And unlike
-                // `struct_node`, which passes `prefix` straight through,
-                // nothing upstream has qualified this on yet, so do it here.
-                // Keeping this in step with `collect_values` is what keeps
-                // the leaf paths and the store keys the same strings.
-                //
-                // Counted from the items KEPT, not from the element's place,
-                // so one dropped below leaves no gap in the keys and the first
-                // render still shows what will be saved.
-                let key = kept.len();
-                let item_path = prefix.join_item(key);
-                let node = node_for_shape(
-                    shape,
-                    &item_segment(key),
-                    Some(element),
-                    walk,
-                    &item_path,
-                    /* optional */ false,
-                    errors,
-                );
-                // A notice at the item's OWN path means the item is a choice
-                // its list no longer offers (`LeafArgs::node`, decision AW.1):
-                // drop it, and say so once, on the set. A notice deeper down,
-                // at a field of a struct item, stays on that field, and the
-                // item stays.
-                if errors.shift_remove(&item_path).is_some() {
-                    dropped += 1;
-                } else {
-                    kept.push(node);
-                }
+    let items: Vec<Box<dyn Node>> = peek.map_or_default(|p| {
+        let mut items: Vec<Peek<'_, 'static>> = match p.shape().def {
+            // Only a list: a set cannot hold a duplicate. Before the sort
+            // and the keys, so the keys have no gaps and the first render
+            // shows what will be saved (`SETS_PLAN.md` 5c).
+            Def::List(_) => {
+                let mut items: Vec<Peek<'_, 'static>> =
+                    p.into_list().expect("just matched").iter().collect();
+                retain_first(&mut items, |a, b| a == b);
+                items
             }
-            if dropped > 0 {
-                errors.insert(prefix.clone(), vec![saved_choices_gone(dropped)]);
+            Def::Set(_) => p.into_set().expect("just matched").iter().collect(),
+            _ => panic!(
+                "{prefix}: `set_node` should only be called on a set or list, not `{}`",
+                p.shape()
+            ),
+        };
+        comparator.item_order.sort_peeks(&mut items);
+        let mut kept: Vec<Box<dyn Node>> = Vec::with_capacity(items.len());
+        let mut dropped = 0;
+        for element in items {
+            // An item's KEY is its name — not its index. At construction
+            // the two coincide, but they part company the moment an item
+            // is added or removed; see `item_segment`. And unlike
+            // `struct_node`, which passes `prefix` straight through,
+            // nothing upstream has qualified this on yet, so do it here.
+            // Keeping this in step with `collect_values` is what keeps
+            // the leaf paths and the store keys the same strings.
+            //
+            // Counted from the items KEPT, not from the element's place,
+            // so one dropped below leaves no gap in the keys and the first
+            // render still shows what will be saved.
+            let key = kept.len();
+            let item_path = prefix.join_item(key);
+            let node = node_for_shape(
+                shape,
+                &item_segment(key),
+                Some(element),
+                walk,
+                &item_path,
+                /* optional */ false,
+                errors,
+            );
+            // A notice at the item's OWN path means the item is a choice
+            // its list no longer offers (`LeafArgs::node`, decision AW.1):
+            // drop it, and say so once, on the set. A notice deeper down,
+            // at a field of a struct item, stays on that field, and the
+            // item stays.
+            if errors.shift_remove(&item_path).is_some() {
+                dropped += 1;
+            } else {
+                kept.push(node);
             }
-            kept
-        })
-        .unwrap_or_default();
+        }
+        if dropped > 0 {
+            errors.insert(prefix.clone(), vec![saved_choices_gone(dropped)]);
+        }
+        kept
+    });
 
     if let Some(spec) = spec {
         assert!(
@@ -935,7 +931,7 @@ fn enum_node(
     let variant = chosen_variant(enum_type, peek_enum, walk, prefix);
     let spec = walk.spec_for(prefix);
     Box::new(VariantNode {
-        field_attrs: spec.map(|s| s.attrs.clone()).unwrap_or_default(),
+        field_attrs: spec.map_or_default(|s| s.attrs.clone()),
         name: name.to_string(),
         label: spec.and_then(|s| s.label.clone()),
         help_text: spec.and_then(|s| s.help_text.clone()),
@@ -951,7 +947,7 @@ fn enum_node(
             // Under the variant's own segment, the path these fields really live
             // at (`shape.$Circle.radius`), as `set_variant` and `child_prefix`
             // have it. The spec is looked up by that path.
-            .map(|v| {
+            .map_or_default(|v| {
                 variant_nodes(
                     v,
                     peek_enum,
@@ -960,8 +956,7 @@ fn enum_node(
                     /* optional */ false,
                     errors,
                 )
-            })
-            .unwrap_or_default(),
+            }),
         types: walk.types,
     })
 }
@@ -1013,7 +1008,7 @@ fn file_node(
         validator: spec.and_then(|s| s.validator.clone()),
         optional,
         widget,
-        attrs: spec.map(|s| s.attrs.clone()).unwrap_or_default(),
+        attrs: spec.map_or_default(|s| s.attrs.clone()),
         file_name,
         // From `form!`'s `max_size:` and `accept:`, or a hand-built spec's
         // `with_max_size` and `with_accept`.

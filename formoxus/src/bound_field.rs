@@ -361,7 +361,7 @@ impl<K: NodeKind> BoundField<K> {
     /// variant name, or nothing), so a container kind has no `current()`.
     fn read_value(&self) -> String {
         let slot = self.form.contents.values.get_unchecked(self.path.clone());
-        slot.try_read().map(|v| v.clone()).unwrap_or_default()
+        slot.try_read().map_or_default(|v| v.clone())
     }
 }
 

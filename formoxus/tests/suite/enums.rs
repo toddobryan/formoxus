@@ -1038,3 +1038,65 @@ fn an_authors_aria_labelledby_replaces_the_legend_reference() {
     expect_that!(html, contains_substring(r#"aria-labelledby="my-heading""#));
     expect_that!(html.matches("aria-labelledby").count(), eq(1));
 }
+
+// ── Renamed enums: facet's names are not the Rust names ──
+//
+// `#[facet(rename_all = …)]` gives each variant an effective name (`single`)
+// beside its Rust name (`Single`). formoxus names variants by their Rust
+// names throughout (choices, paths, the wire), but facet's
+// `Partial::select_variant_named` matches effective names, so selecting a
+// renamed variant by its Rust name failed in `validate()`. Found in apcsp,
+// whose `SelectType` gained a facet `rename_all` for its storage.
+
+/// A fieldless enum facet renames, like apcsp's `SelectType`.
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(rename_all = "snake_case")]
+#[repr(u8)]
+pub(crate) enum Select {
+    Single,
+    Multiple,
+}
+
+/// An enum facet renames whose variants carry fields, and whose Rust and
+/// effective names differ in more than case.
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(tag = "type", rename_all = "snake_case")]
+#[repr(u8)]
+pub(crate) enum Figure {
+    BigCircle { radius: f64 },
+    Square { side: f64 },
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+pub(crate) struct Quiz {
+    pub select: Select,
+    pub figure: Figure,
+}
+
+#[gtest]
+fn a_renamed_enum_round_trips() {
+    let quiz = Quiz {
+        select: Select::Multiple,
+        figure: Figure::BigCircle { radius: 2.5 },
+    };
+    let mut form = form_for(&quiz, FormSpec::default());
+    expect_that!(form.validate(), some(eq(&quiz)));
+    expect_that!(across_the_wire(&quiz), ok(eq(&quiz)));
+}
+
+#[gtest]
+fn a_renamed_variant_is_chosen_by_its_rust_name() {
+    let mut form = empty_form::<Quiz>(FormSpec::default());
+    form.choose_variant(&NodePath::new("select"), Some("Single"))
+        .expect("Single is a variant of Select");
+    form.choose_variant(&NodePath::new("figure"), Some("Square"))
+        .expect("Square is a variant of Figure");
+    form.distribute_form_values(&[(NodePath::new("figure.$Square.side"), "3".to_string())]);
+    expect_that!(
+        form.validate(),
+        some(eq(&Quiz {
+            select: Select::Single,
+            figure: Figure::Square { side: 3.0 },
+        }))
+    );
+}
