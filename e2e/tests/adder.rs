@@ -7,7 +7,6 @@
 
 use anyhow::Result;
 use e2e::Session;
-use e2e::focus::expect_focused;
 use e2e::roles::{button, submit};
 use playwright_rs::expect;
 
@@ -44,6 +43,6 @@ async fn a_filled_item_leaves_focus_on_the_adder() -> Result<()> {
     let s = Session::open("/t/adder").await?;
     button(&s, "Add Charlie").click(None).await?;
     expect(item_input(&s, 0)).to_have_value("Charlie").await?;
-    expect_focused(&button(&s, "Add Charlie")).await?;
+    expect(button(&s, "Add Charlie")).to_be_focused().await?;
     s.close().await
 }

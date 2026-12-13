@@ -7,8 +7,8 @@
 
 use anyhow::Result;
 use e2e::Session;
-use e2e::focus::expect_focused;
 use e2e::roles::{button, textbox};
+use playwright_rs::expect;
 
 /// A leaf item's input, by position: its items' inputs have no names of their
 /// own (the list's legend labels them).
@@ -24,11 +24,11 @@ fn leaf_item_input(s: &Session, index: i32) -> playwright_rs::Locator {
 async fn an_item_added_with_add_takes_focus() -> Result<()> {
     let s = Session::open("/t/reorder").await?;
     button(&s, "Add").click(None).await?;
-    expect_focused(&leaf_item_input(&s, 0)).await?;
+    expect(leaf_item_input(&s, 0)).to_be_focused().await?;
     leaf_item_input(&s, 0).fill("a", None).await?;
 
     button(&s, "Add").click(None).await?;
-    expect_focused(&leaf_item_input(&s, 1)).await?;
+    expect(leaf_item_input(&s, 1)).to_be_focused().await?;
     s.close().await
 }
 
@@ -38,10 +38,10 @@ async fn an_item_added_with_add_takes_focus() -> Result<()> {
 async fn a_struct_item_takes_focus_at_its_first_field() -> Result<()> {
     let s = Session::open("/t/struct-items").await?;
     button(&s, "Add").click(None).await?;
-    expect_focused(&textbox(&s, "Name").nth(0)).await?;
+    expect(textbox(&s, "Name").nth(0)).to_be_focused().await?;
     textbox(&s, "Name").nth(0).fill("Ada", None).await?;
 
     button(&s, "Add").click(None).await?;
-    expect_focused(&textbox(&s, "Name").nth(1)).await?;
+    expect(textbox(&s, "Name").nth(1)).to_be_focused().await?;
     s.close().await
 }

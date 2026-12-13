@@ -6,9 +6,8 @@
 //! the draft adds without submitting the form, where focus lands after Add,
 //! Edit, Replace and Cancel, and what `{:#?}` of the submitted set reads.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use e2e::Session;
-use e2e::focus::expect_focused;
 use e2e::roles::{button, submit, textbox};
 use playwright_rs::{Locator, expect};
 
@@ -45,7 +44,7 @@ async fn add_makes_the_draft_an_item_and_says_so() -> Result<()> {
         .to_have_text("\"rust\" was added successfully.")
         .await?;
     expect(draft(&s)).to_have_value("").await?;
-    expect_focused(&draft(&s)).await?;
+    expect(draft(&s)).to_be_focused().await?;
     s.close().await
 }
 
@@ -62,7 +61,7 @@ async fn enter_in_the_draft_adds_and_does_not_submit() -> Result<()> {
     expect(s.page.locator("#submitted"))
         .to_have_text("")
         .await?;
-    expect_focused(&draft(&s)).await?;
+    expect(draft(&s)).to_be_focused().await?;
     s.close().await
 }
 
@@ -123,9 +122,10 @@ async fn edit_then_save_replaces_the_item() -> Result<()> {
     add(&s, "rust").await?;
     button(&s, "Edit \"rust\"").click(None).await?;
     expect(draft(&s)).to_have_value("rust").await?;
-    expect_focused(&draft(&s))
+    expect(draft(&s))
+        .to_be_focused()
         .await
-        .map_err(|e| e.context("after Edit"))?;
+        .context("after Edit")?;
     draft(&s).fill("go", None).await?;
     button(&s, "Replace \"rust\"").click(None).await?;
     expect(message(&s))
@@ -134,9 +134,10 @@ async fn edit_then_save_replaces_the_item() -> Result<()> {
     expect(items(&s)).to_have_count(1).await?;
     expect(items(&s)).to_contain_text("go").await?;
     expect(draft(&s)).to_have_value("").await?;
-    expect_focused(&draft(&s))
+    expect(draft(&s))
+        .to_be_focused()
         .await
-        .map_err(|e| e.context("after Replace"))?;
+        .context("after Replace")?;
     s.close().await
 }
 
@@ -151,7 +152,7 @@ async fn edit_then_cancel_leaves_the_item() -> Result<()> {
     expect(items(&s)).to_contain_text("rust").await?;
     expect(draft(&s)).to_have_value("").await?;
     expect(button(&s, "Add")).to_have_count(1).await?;
-    expect_focused(&draft(&s)).await?;
+    expect(draft(&s)).to_be_focused().await?;
     s.close().await
 }
 

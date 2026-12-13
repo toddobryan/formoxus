@@ -12,7 +12,6 @@
 
 use anyhow::Result;
 use e2e::Session;
-use e2e::focus::expect_focused;
 use e2e::roles::{combobox, submit, textbox};
 use playwright_rs::expect;
 use playwright_rs::protocol::ClickOptions;
@@ -91,7 +90,7 @@ async fn tabbing_through_without_typing_says_nothing() -> Result<()> {
     let name = textbox(&s, "Name");
     name.click(None).await?;
     name.press("Tab", None).await?;
-    expect_focused(&textbox(&s, "City")).await?;
+    expect(textbox(&s, "City")).to_be_focused().await?;
     expect(s.page.locator(".fx-field-error"))
         .to_have_count(0)
         .await?;
@@ -112,7 +111,7 @@ async fn focus_and_the_caret_survive_an_error_coming_and_going() -> Result<()> {
     expect(s.page.locator(".fx-field-error"))
         .to_have_count(1)
         .await?;
-    expect_focused(&textbox(&s, "City")).await?;
+    expect(textbox(&s, "City")).to_be_focused().await?;
 
     name.click(None).await?;
     name.press("End", None).await?;
@@ -123,7 +122,7 @@ async fn focus_and_the_caret_survive_an_error_coming_and_going() -> Result<()> {
     // No click: the caret has to have survived the re-render.
     s.page.keyboard().press("m", None).await?;
     expect(name.clone()).to_have_value("Adam").await?;
-    expect_focused(&name).await?;
+    expect(name.clone()).to_be_focused().await?;
     s.close().await
 }
 
@@ -187,7 +186,7 @@ async fn a_servers_error_survives_a_click_in_and_out() -> Result<()> {
     let name = textbox(&s, "Name");
     name.click(None).await?;
     name.press("Tab", None).await?;
-    expect_focused(&textbox(&s, "City")).await?;
+    expect(textbox(&s, "City")).to_be_focused().await?;
     expect(errors).to_have_text("That name is taken.").await?;
     s.close().await
 }
@@ -227,7 +226,7 @@ async fn with_it_off_only_submit_shows_an_error() -> Result<()> {
     let name = textbox(&s, "Name");
     name.press_sequentially("A", None).await?;
     name.press("Tab", None).await?;
-    expect_focused(&textbox(&s, "City")).await?;
+    expect(textbox(&s, "City")).to_be_focused().await?;
     expect(s.page.locator(".fx-field-error"))
         .to_have_count(0)
         .await?;
@@ -273,7 +272,7 @@ async fn a_dev_widget_without_onblur_is_checked_on_submit_then_on_input() -> Res
     let input_only = textbox(&s, "Input Only");
     input_only.press_sequentially("A", None).await?;
     input_only.press("Tab", None).await?;
-    expect_focused(&submit(&s)).await?;
+    expect(submit(&s)).to_be_focused().await?;
     expect(errors_of(&s, "input_only")).to_have_count(0).await?;
 
     submit(&s).click(None).await?;

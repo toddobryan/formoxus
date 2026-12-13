@@ -89,7 +89,7 @@
 - [Formoxus/darling gotchas](formoxus_darling_gotchas.md) — darling field defaults, `SpannedValue`, quote!/rsx! nesting traps
 - [facet: Option is an enum](facet_option_is_an_enum.md) — `Option<T>`'s `shape.ty` is `UserType::Enum`; classify via `field_kind::kind`, which peels it
 - [Dioxus Signal is not Sync](dioxus_signal_not_sync.md) — a spec-held hook is `Send + Sync`: capture `use_signal_sync`, not `use_signal`; `let _ = s;` captures nothing
-- [E2E harness](e2e_harness.md) — `just e2e`; `get_by_role` with a name, not exact `get_by_label`; one file is `-E "'binary(x)'"`; upload pages + server fns; per-load server state; SSR HTML via goto's response
+- [E2E harness](e2e_harness.md) — `just e2e`; `get_by_role` with a name, not exact `get_by_label`; one file is `-E "'binary(x)'"`; upload pages + server fns; per-load server state; SSR HTML via goto's response; playwright-rs 0.22 (2026-12-13): native `to_be_focused` again (strict), focus.rs deleted, browser via `npx playwright@1.65.2`
 - [Scratch copies need their own target](scratch_copies_need_their_own_target.md) — a `git archive` copy on the repo's `target` reads stale builds as fresh, both ways
 - [Plans spell out the why](feedback_plans_spell_out_the_why.md) — steps Todd implements get full plain sentences, not telegraphic shorthand
 - [Widget trait family](widget_trait_family.md) — DECIDED 2026-11-11: `Widget` = NAME/PARTS/EXTENDS only; `LeafWidget: Widget` renders one value; `SetWidget: Widget` next; why not one trait

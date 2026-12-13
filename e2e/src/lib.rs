@@ -19,7 +19,6 @@
 //! Needs a browser once: `npx playwright@1.65.2 install chromium`.
 
 mod config;
-pub mod focus;
 pub mod roles;
 mod session;
 

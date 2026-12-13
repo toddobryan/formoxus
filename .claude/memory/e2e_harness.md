@@ -129,6 +129,11 @@ Two things worth knowing about writing more:
 
 ## playwright-rs 0.15.1: `to_be_focused` / `is_focused` are broken (2026-10-31)
 
+**FIXED in 0.21.0; DONE 2026-12-13:** on 0.22.0, `e2e/src/focus.rs` is
+deleted and every test uses `expect(…).to_be_focused()` again. Since 0.22 it
+is STRICT: a locator matching several elements fails, so keep focus locators
+to one element. History below.
+
 They pass the locator's whole selector to `document.querySelectorAll`, so a
 role lookup or any `nth()` fails as "not a valid selector". Use
 `e2e::focus::expect_focused(&locator)`, which polls `Locator::evaluate("el =>
@@ -147,9 +152,11 @@ at 32 parallel browsers each test timed out on `#app-ready` (5 s default
 4.2 MB). `.config/nextest.toml` caps `package(e2e)` at 8. Measured: wall time is
 ~10-11 s at 8, 16 or 32 (with a 60 s wait), so the cap costs nothing. Filters
 match TEST names: `just e2e reorder` matches `…reorders_the_model`, not the file.
-playwright-rs is 0.20.1 (from 0.15.1); browsers via the bundled driver
-(`~/.cache/playwright-rust/<ver>/…/node …/package/cli.js install chromium`) or
-`npx playwright@1.64.1` once system Node is ≥ 20.
+playwright-rs is 0.22.0 (2026-12-13, from 0.20.1); its driver is Playwright
+1.65.2, which wants `chromium_headless_shell-1255`: `npx playwright@1.65.2
+install chromium` (a bump of the driver means a new browser, and every test
+fails at once with "Browser 'chromium' is not installed"). `evaluate` is
+`evaluate::<R>(expr, arg)`, `()` for no argument.
 
 **Seen flaky once (2026-11-03):** `adder::a_picked_song_arrives_as_a_filled_item`
 timed out at 30 s as the LAST of 58 in a full `just e2e`, then passed alone and
